@@ -5,10 +5,9 @@
  * A hard flick or trackpad momentum still travels about one chapter, never the whole story: the
  * target may not run far ahead of the page, and a fling's budget runs out.
  *
- * 2026-11-22 (scroll fix): the ease matches the reference site (Shopify Editions, Lenis): one wheel
- * notch is half done in ~0.1 s and 90 % done in ~0.33 s. The hard speed cap is gone: it made
- * flings travel at a constant speed and stop abruptly. Speed is now bounded smoothly by
- * maxLead × ease, about 2.7 screens per second at most.
+ * 2026-11-22 (scroll fix): one ease, no hard speed cap (it made flings travel at a constant speed
+ * and stop abruptly); speed is bounded smoothly by maxLead × ease. 2026-12-08 (step 3b): a softer
+ * glide after sebastien-lempens.com, about 1.7 screens per second at most.
  *
  * Distances are fractions of the viewport height (vh), so the feel is the same on any screen.
  * History: v1 kept 55 % of each notch and dropped the rest after 120 ms of silence, which made one
@@ -17,10 +16,18 @@
 export const PACING = {
   /** Largest target change one wheel event can make (vh). A mouse notch (~100 px) passes whole. */
   maxStep: 0.3,
-  /** Fraction of the remaining gap closed per 60 fps frame (~50 % in 0.1 s, ~90 % in 0.33 s). */
-  ease: 0.11,
-  /** Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued. */
-  maxLead: 0.45,
+  /**
+   * Fraction of the remaining gap closed per 60 fps frame: ~50 % in 0.28 s, ~90 % in 0.95 s, so each
+   * scroll keeps gliding and settles (2026-12-08, step 3b: Raju found the start "fast, not smooth
+   * like the reference"; sebastien-lempens.com eases 1.2 % a frame and drifts for 1.5–2 s).
+   */
+  ease: 0.04,
+  /**
+   * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
+   * Raised with the softer ease so a steady wheel still keeps up (top speed maxLead × ease ≈ 1.7
+   * screens a second).
+   */
+  maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
   streamGapMs: 150,
   /**

@@ -1,7 +1,26 @@
 # Next session: full context and tasks (updated 2026-12-08)
 
-> **Current work: `docs/REALISM_PLAN.md`** (real solar system tour replacing SC07–SC10, then the black hole
-> and the Milky Way). Do its steps in order, one per session; update its status table as each one lands.
+> **Current work: `docs/REALISM_PLAN.md`** (the real solar-system tour, then the black hole and the
+> Milky Way). One step at a time; show Raju frames and **stay on a step until he approves it**.
+>
+> **State at 2026-12-08 (end of session):** main pushed with steps 0, 1, 2, 3, 4a, 4b, 4c and 3b's
+> softer scroll glide. The tour: Earth → Moon → Mars → belt → Jupiter → Saturn → Uranus → Neptune →
+> Pluto (`src/chapters/space/`: `scale.ts` real proportions, `tour.ts` placement and passes,
+> `TourPlanets.tsx` scaled-space drawing, `planets.ts` looks, `between.ts` dust and distant-planet
+> points; `src/shaders/planet.ts`), then the old black hole (SC10). New chapter `sc09b-outer`.
+> Planets pass on the starboard side in front of the galactic core; the Sun is behind-left
+> (`LIGHT_07`).
+>
+> **Next, first task (Raju):** the legs Earth → Moon and Moon → Mars still look blank. Fill them with
+> real, recognisable things a ship would pass (satellites, a space station, probes...), not flat
+> lights. Then step 5 (cards on their planets), 6 (black hole after his Interstellar-style
+> references), 7 (Milky Way), 8 (performance: SC04 hitches from the 4K sky source upload).
+>
+> **Decided and rejected (2026-12-08):** comets drawn as flat billboards (read as a searchlight
+> beam: removed); bright glowing points for distant planets (now small solid points); letterbox
+> bars ("no need"); a calmer, soft-edged start-gate opening (he wants the original burn opening,
+> kept as it is). Approved: the story menu, the photo sky with an asinh stretch, the SDO Sun, the
+> realistic launch clouds, the planet maps and shader, the tour, the softer scroll glide.
 
 ## How to work with Raju (rules he has set)
 - Read `CLAUDE.md` first. Load the matching `.claude/skills/` skill (r3f-scenes, cinematic-ui, scroll-cinematics,

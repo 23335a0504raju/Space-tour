@@ -29,15 +29,15 @@ describe('scroll pacing', () => {
     expect(wheelStep(1, 2, VH)).toBe(PACING.maxStep * VH);
   });
 
-  it('delivers one notch in full, like the reference: half in 0.1 s, 90 % within 0.35 s', () => {
+  it('delivers one notch in full, gliding: half in about 0.3 s, 90 % within 1 s (step 3b)', () => {
     let y = 0;
     const target = clampLead(0, wheelStep(100, 0, VH), VH);
-    for (let i = 0; i < 6; i += 1) y = follow(y, target, 1);
+    for (let i = 0; i < 17; i += 1) y = follow(y, target, 1);
     expect(y).toBeGreaterThan(45);
     expect(y).toBeLessThan(60);
-    for (let i = 6; i < 21; i += 1) y = follow(y, target, 1);
+    for (let i = 17; i < 60; i += 1) y = follow(y, target, 1);
     expect(y).toBeGreaterThan(90);
-    for (let i = 0; i < 90; i += 1) y = follow(y, target, 1);
+    for (let i = 0; i < 120; i += 1) y = follow(y, target, 1);
     expect(y).toBe(100);
   });
 
@@ -48,7 +48,8 @@ describe('scroll pacing', () => {
       if (f % 6 === 0) target = clampLead(y, target + wheelStep(100, 0, VH), VH);
       y = follow(y, target, 1);
     }
-    for (let f = 0; f < 60; f += 1) y = follow(y, target, 1);
+    // let the glide settle (about 3 s at the step-3b ease), then every notch has arrived
+    for (let f = 0; f < 180; f += 1) y = follow(y, target, 1);
     expect(y).toBe(2000);
   });
 
