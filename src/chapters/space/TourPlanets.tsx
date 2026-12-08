@@ -5,19 +5,10 @@ import { getKTX2Loader } from '../../engine/assets/loaders.ts';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
 import { useJourneyStore } from '../../engine/store.ts';
 import { createAtmosphereMaterial, createEarthMaterial } from '../../shaders/earth.ts';
-import { createPlanet, planetTextures } from './planets.ts';
+import { PLANETS, createPlanet, planetTextures } from './planets.ts';
 import type { PlanetObject, TourPlanet } from './planets.ts';
-import {
-  COMETS,
-  LOCAL_PER_TOUR,
-  SCALED_SPACE_MAX,
-  bodyFromShip,
-  cometFromShip,
-  dustDrift,
-  localRadius,
-  scaledSpace,
-} from './tour.ts';
-import { aimComet, createComet, createDust, createPlanetPoint } from './between.ts';
+import { SCALED_SPACE_MAX, bodyFromShip, dustDrift, localRadius, scaledSpace } from './tour.ts';
+import { createDust, createPlanetPoint } from './between.ts';
 import { TOUR, tourDistance } from './scale.ts';
 
 /**
@@ -99,7 +90,6 @@ const rel = new THREE.Vector3();
 const drawn = new THREE.Vector3();
 const shipAt = new THREE.Vector3();
 const side = new THREE.Vector2();
-const away = new THREE.Vector3();
 
 /**
  * Only the next destination and the last two left behind are drawn as discs: anything beyond the
@@ -169,19 +159,12 @@ export function TourPlanets({
   const between = useMemo(() => {
     const dust = createDust(low ? 380 : 900);
     const points = bodies.map((b) => createPlanetPoint(POINT_COLOR[b]));
-    const comets = COMETS.map(() => createComet());
-    return { dust, points, comets };
+    return { dust, points };
   }, [bodies, low]);
   useDisposeOnUnmount(
     between.dust.geometry,
     between.dust.material as THREE.Material,
     ...between.points.flatMap((p) => [p.geometry, p.material as THREE.Material]),
-    ...between.comets.flatMap((c) => [
-      c.coma.geometry,
-      c.coma.material as THREE.Material,
-      c.tail.geometry,
-      c.tail.material as THREE.Material,
-    ]),
   );
   const dpr = useThree((s) => s.viewport.dpr);
 
@@ -213,7 +196,8 @@ export function TourPlanets({
       if (!o.root.visible) return;
       o.root.scale.setScalar(scaledSpace(camera.position, rel, radius, drawn));
       o.root.position.copy(drawn);
-      o.body.rotation.y = 1.3 * k + (SPIN[b] ?? 0.002) * clock.elapsedTime;
+      const face = b === 'earth' ? undefined : PLANETS[b].face;
+      o.body.rotation.y = face ?? 1.3 * k + (SPIN[b] ?? 0.002) * clock.elapsedTime;
       o.setSun(sunDir);
     });
     // dust round the ship, drifting with the tour distance
@@ -221,20 +205,6 @@ export function TourPlanets({
     (dm.uniforms['uShip']!.value as THREE.Vector3).copy(shipAt);
     dm.uniforms['uDrift']!.value = dustDrift(s);
     dm.uniforms['uScale']!.value = Math.min(dpr, 2);
-    // comets: tails away from the Sun, drawn in scaled space like the planets
-    away.copy(sunDir).negate();
-    COMETS.forEach((c, k) => {
-      const comet = between.comets[k];
-      if (!comet) return;
-      cometFromShip(c, s, rel, side.x, side.y).add(shipAt);
-      const length = c.tail * LOCAL_PER_TOUR;
-      const far = rel.distanceTo(camera.position);
-      // only once it is near: its tail spans a good part of the sky (far ones showed as stray streaks)
-      comet.root.visible = length / far > 0.12;
-      if (!comet.root.visible) return;
-      const k2 = scaledSpace(camera.position, rel, length, drawn, SCALED_SPACE_MAX * 0.6) / length;
-      aimComet(comet, drawn, camera, away, c.coma * LOCAL_PER_TOUR * 6 * k2, length * k2);
-    });
   });
 
   return (
@@ -244,9 +214,6 @@ export function TourPlanets({
       ))}
       {between.points.map((p, k) => (
         <primitive key={`point-${bodies[k]}`} object={p} />
-      ))}
-      {between.comets.map((c, k) => (
-        <primitive key={`comet-${k}`} object={c.root} />
       ))}
       <primitive object={between.dust} />
     </group>

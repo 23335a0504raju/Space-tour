@@ -58,6 +58,7 @@ export const sections: readonly Section[] = [
     id: 'beyond',
     label: 'Beyond',
     chapterIds: [
+      'sc09b-outer',
       'sc10-crossing',
       'sc11a-discipline',
       'sc11b-proof',

@@ -67,12 +67,6 @@ export const JOURNEY_ASSETS: readonly string[] = [
   '/assets/models/anime_rural.glb',
   '/assets/textures/earth_night_2k.ktx2',
   '/assets/textures/moon_1k.ktx2',
-  '/assets/textures/mars_2k.ktx2',
-  '/assets/textures/jupiter_2k.ktx2',
-  // SC10's look back (Solar System Scope maps, A051-A053)
-  '/assets/textures/venus_1k.ktx2',
-  '/assets/textures/uranus_1k.ktx2',
-  '/assets/textures/neptune_1k.ktx2',
   // the closest views of Earth (SC12, SC13; Balanced)
   '/assets/textures/earth_day_4k.ktx2',
   // the portrait on the crew record card (plain <img>)

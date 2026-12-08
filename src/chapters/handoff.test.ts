@@ -4,11 +4,12 @@ import { createShotState } from '../engine/camera/shots.ts';
 import type { ShotState } from '../engine/camera/shots.ts';
 import { END_Z, outboundShot, shipZ as outboundZ } from './outbound/outbound.ts';
 import { storyU } from './outbound/outboundTime.ts';
-import { sc07S, sc08S, sc09Pose } from './space/tour.ts';
+import { outerPose, sc07S, sc08S, sc09Pose } from './space/tour.ts';
 import { EARTH as SC06_EARTH, shipZ as sunriseZ, sunriseShot } from './sunrise/sunrise.ts';
 import { ORBIT_EARTH_FROM_SHIP, ascentShot, shipPose } from './ascent/ascent.ts';
 import { jupiterShip, jupiterShot } from './jupiter/jupiter.ts';
-import { HOLE_AHEAD, saturnShip, saturnShot } from './saturn/saturn.ts';
+import { saturnShip, saturnShot } from './saturn/saturn.ts';
+import { HOLE_AHEAD, outerShot, shipZ as outerZ } from './outer/outer.ts';
 import { GATE, crossingShot, shipZ as crossingZ } from './crossing/crossing.ts';
 import type { Vec3 } from './handoff.ts';
 import { departureShot } from './greybox/departure.ts';
@@ -191,8 +192,19 @@ describe('continuous flight between chapters (handoff.ts)', () => {
     expect(sc09Pose(0).y).toBe(0);
   });
 
-  it('SC09 ends on exactly the picture SC10 opens with: ship, camera and the black hole', () => {
-    const end = picture(shot(saturnShot, 1), saturnShip(1, new THREE.Vector3()), v(HOLE_AHEAD));
+  it('SC09 ends on exactly the picture the outer planets open with: ship, camera and the tour', () => {
+    const o = v([0, 0, 0]);
+    const end = picture(shot(saturnShot, 1), saturnShip(1, new THREE.Vector3()), o);
+    const start = picture(shot(outerShot, 0), new THREE.Vector3(0, 0, outerZ(0)), o);
+    close(end.look, start.look);
+    close(end.ship, start.ship);
+    expect(end.fov).toBeCloseTo(start.fov, 6);
+    expect(outerPose(0).s).toBeCloseTo(sc09Pose(1).s, 6);
+    expect(outerPose(0).y).toBeCloseTo(sc09Pose(1).y, 6);
+  });
+
+  it('the outer planets end on exactly the picture SC10 opens with: ship, camera and the black hole', () => {
+    const end = picture(shot(outerShot, 1), new THREE.Vector3(0, 0, outerZ(1)), v(HOLE_AHEAD));
     const start = picture(
       shot(crossingShot, 0),
       new THREE.Vector3(0, 0, crossingZ(0)),

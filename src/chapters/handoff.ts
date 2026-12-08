@@ -33,7 +33,10 @@ export const CHASE_07_08: Chase = { position: [-8, 5, 14], target: [2, 0, -60], 
 /** SC08 → SC09: behind and above the ship, Saturn small and edge-on ahead (SC09's first key). */
 export const CHASE_08_09: Chase = { position: [12, 12, 70], target: [12, 10.5, -200], fov: 38 };
 
-/** SC09 → SC10: behind-right of the ship, the black hole a dim ring far ahead (SC10's first key). */
+/**
+ * SC09 → the outer planets → SC10: behind-right of the ship, looking ahead. The outer planets open
+ * and close on it; at its close the black hole is a dim ring far ahead (SC10's first key).
+ */
 export const CHASE_09_10: Chase = { position: [18, 6, 52], target: [0, 0, -60], fov: 48 };
 
 /** Shared light at a boundary, so the ship and the planet ahead are lit the same on both sides. */
@@ -70,9 +73,9 @@ export const LIGHT_08: Light = {
 /** Jupiter's spin on the shared clock: every chapter that shows Jupiter shows the same face. */
 export const jupiterTurn = (elapsed: number) => 0.6 + elapsed * 0.012;
 
-/** SC10's cold light at the edge of the system. */
+/** SC10's cold light at the edge of the system (from behind-left, like the tour's Sun). */
 export const LIGHT_10: Light = {
-  direction: [0.5, 0.35, 0.75],
+  direction: [-0.5, 0.35, 0.75],
   color: '#dfe8ff',
   intensity: 2.2,
   sky: '#4a5f8a',

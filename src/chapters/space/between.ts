@@ -5,9 +5,9 @@ import { seeded } from '../greybox/parts.tsx';
  * What fills the long legs between the planets (Raju, 2026-12-08: "nothing in between causes a
  * blank; make it proper or add something to fill the gap"). All real things a ship would see:
  * - space dust streaming past (it rushes by on a cruise and slows as a planet comes alongside);
- * - every planet still too far to be a disc shines as a point, in its own colour, so the next
- *   destination is always there ahead;
- * - comets crossing the emptiest legs, their tails pointing away from the Sun.
+ * - every planet still too far to be a disc shows as a small point in its own colour, so the next
+ *   destination is always there ahead.
+ * (Comets were tried and removed, 2026-12-08: drawn flat, they read as a searchlight beam.)
  * Pure three.js objects; TourPlanets places them each frame from the ship's tour distance.
  */
 
@@ -107,91 +107,4 @@ export function createPlanetPoint(color: readonly [number, number, number]): THR
   const p = new THREE.Points(g, m);
   p.frustumCulled = false;
   return p;
-}
-
-// ── Comets ────────────────────────────────────────────────────────────────────────────────────
-
-/** A comet: a glowing coma and a long tail (a ribbon along its own axis, turned to face the camera). */
-export function createComet(): { root: THREE.Group; coma: THREE.Mesh; tail: THREE.Mesh } {
-  const glow = new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        float r = length(vUv - 0.5) * 2.0;
-        // a soft, faintly green coma round a small bright nucleus (it was a hard white star)
-        float core = exp(-r * r * 40.0) * 0.9;
-        float halo = exp(-r * r * 5.0) * 0.32 * (1.0 - smoothstep(0.7, 1.0, r));
-        vec3 col = vec3(0.95, 0.97, 1.0) * core + vec3(0.62, 0.92, 0.82) * halo;
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const coma = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glow);
-  const tailGeo = new THREE.PlaneGeometry(1, 1, 24, 1);
-  tailGeo.translate(0.5, 0, 0);
-  const tailMat = new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        float u = vUv.x;
-        float v = (vUv.y - 0.5) * 2.0;
-        // the dust tail: a broad, curved fan of yellow-white haze (it lags behind the comet's
-        // motion, so it bends); the ion tail: a thin, straight, blue streak (it was one hard line)
-        float bend = v + 0.55 * u * u;
-        float w = 0.05 + 0.55 * u;
-        float head = smoothstep(0.0, 0.04, u);
-        float dust = exp(-pow(bend / w, 2.0) * 2.2) * pow(1.0 - u, 1.3) * head;
-        float ion = exp(-pow(v / (0.012 + 0.035 * u), 2.0)) * pow(1.0 - u, 0.7) * head;
-        vec3 col = vec3(1.0, 0.94, 0.82) * dust * 0.32 + vec3(0.45, 0.68, 1.0) * ion * 0.38;
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-  });
-  const tail = new THREE.Mesh(tailGeo, tailMat);
-  const root = new THREE.Group();
-  root.add(tail, coma);
-  return { root, coma, tail };
-}
-
-const bx = new THREE.Vector3();
-const by = new THREE.Vector3();
-const bz = new THREE.Vector3();
-const basis = new THREE.Matrix4();
-
-/**
- * Turn a comet's parts: the tail along `away` (from the Sun), its broad side toward the camera; the
- * coma facing the camera. `at` is the drawn nucleus, `size` the drawn coma radius, `length` the
- * drawn tail length.
- */
-export function aimComet(
-  c: { root: THREE.Group; coma: THREE.Mesh; tail: THREE.Mesh },
-  at: THREE.Vector3,
-  camera: THREE.Camera,
-  away: THREE.Vector3,
-  size: number,
-  length: number,
-): void {
-  c.root.position.copy(at);
-  bx.copy(away).normalize();
-  bz.subVectors(camera.position, at).normalize();
-  bz.addScaledVector(bx, -bz.dot(bx)).normalize();
-  by.crossVectors(bz, bx).normalize();
-  basis.makeBasis(bx, by, bz);
-  c.tail.quaternion.setFromRotationMatrix(basis);
-  c.tail.scale.set(length, length * 0.42, 1);
-  c.coma.quaternion.copy(camera.quaternion);
-  c.coma.scale.setScalar(size * 2);
 }

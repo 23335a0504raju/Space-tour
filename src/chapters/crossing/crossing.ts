@@ -1,6 +1,5 @@
 import { sampleKeys } from '../../engine/camera/shots.ts';
 import type { ShotKey, ShotState } from '../../engine/camera/shots.ts';
-import { LOOK_BACK } from './solarSystem.ts';
 
 /**
  * SC10 The Edge & The Crossing story maths (no React; unit-tested). The ship flies down -z through
@@ -53,15 +52,12 @@ export const backdropAt = (t: number) => 1 - span(t, T_OUT, 0.97);
 /** The disk is already blazing when the story begins; it brightens a little on approach. */
 export const gateOpen = (t: number) => 0.9 + 0.1 * span(t, 0, 0.3);
 
-const BACK = LOOK_BACK.toArray() as [number, number, number];
 const rel: ShotKey[] = [
-  // the join from SC09 (handoff.ts): behind the ship, the hole a dim ring ahead
+  // the join from the outer planets (handoff.ts): behind the ship, the hole a dim ring ahead
   { t: 0, position: [18, 6, 52], target: [0, 0, -60], fov: 48 },
-  // the look back (Raju, 2026-11-22): round past the bow to the Sun and the planets behind us
-  { t: 0.07, position: [30, 9, 4], target: [BACK[0] * 0.5, BACK[1] * 0.5, BACK[2] * 0.5], fov: 54 },
-  { t: 0.13, position: [-12, 6, -30], target: BACK, fov: 62 },
-  { t: 0.2, position: [-15, 7, -33], target: BACK, fov: 62 },
-  // and forward again to the hole, much larger now
+  // (the old look back at the whole solar system with orbit lines is gone: the tour has just shown
+  // every planet one by one, REALISM_PLAN step 4c)
+  // on toward the hole, much larger now
   { t: 0.3, position: [22, 8, 54], target: [0, 0, -50], fov: 50 },
   { t: 0.48, position: [14, 6, 46], target: [0, 0, -50], fov: 54 },
   { t: 0.7, position: [4, 5, 40], target: [0, 0, -50], fov: 60 },

@@ -96,6 +96,16 @@ export const chapters: readonly ChapterMeta[] = [
     briefAnchor: 'stack',
   },
   {
+    id: 'sc09b-outer',
+    scene: 'SC09-B',
+    title: 'The Outer Planets',
+    act: 'transit',
+    artStyle: 'realistic',
+    // Uranus, Neptune and Pluto, each passing beside the ship (REALISM_PLAN step 4c); no card
+    screens: 4.2,
+    restPoints: [],
+  },
+  {
     id: 'sc10-crossing',
     scene: 'SC10',
     title: 'The Crossing',

@@ -19,8 +19,10 @@ export type TourPlanet = Exclude<Body, 'sun' | 'earth'>;
 interface Profile extends PlanetLook {
   /** Balanced map, Low map. */
   maps: readonly [string, string];
-  /** Axial tilt in degrees (real obliquity). */
+  /** Axial tilt in degrees (real obliquity, unless noted). */
   tilt: number;
+  /** Fixed turn about the axis (radians) and no spin: the face toward the ship is chosen. */
+  face?: number;
   /** Halo shell radius (planet radii) and strength; 0 strength = no halo. */
   halo: { shell: number; strength: number };
   /** Ring radii in planet radii, and the ring texture (Saturn), or a faint procedural set (Uranus). */
@@ -139,13 +141,18 @@ export const PLANETS: Readonly<Record<TourPlanet, Profile>> = {
   },
   pluto: {
     maps: ['/assets/textures/planet_pluto_2k.ktx2', '/assets/textures/planet_pluto_2k.ktx2'],
-    relief: 0.6,
+    relief: 0.35,
     regolith: 0.8,
     // New Horizons' famous blue haze layers: a thin blue ring round the limb
     atmosphere: [0.45, 0.62, 1.0],
     atmosphereStrength: 0.2,
     wrap: 0,
-    tilt: 122.5,
+    // shown as New Horizons saw it: the imaged hemisphere, the "heart" (Sputnik Planitia, the map's
+    // centre, which faces +x in the sphere's frame) turned toward the ship passing on its -x side,
+    // north tipped away (the map's pole is smeared). Its real 122.5° tilt put the unimaged, filled-in
+    // south toward the camera.
+    tilt: -18,
+    face: Math.PI,
     halo: { shell: 1.035, strength: 0.6 },
   },
 };
@@ -169,7 +176,8 @@ function uranusRings(): THREE.DataTexture {
     let a = 0;
     for (const c of rings)
       a = Math.max(a, Math.exp(-(((r - c) / (c === 2.0 ? 0.006 : 0.002)) ** 2)));
-    data.set([110, 112, 116, Math.round(a * 140)], i * 4);
+    // dark and very faint (Voyager 2): brighter read as wire hoops
+    data.set([70, 72, 76, Math.round(a * 70)], i * 4);
   }
   const t = new THREE.DataTexture(data, w, 1);
   t.colorSpace = THREE.SRGBColorSpace;

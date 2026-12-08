@@ -38,6 +38,10 @@ const OFFSET: Partial<Record<Body, readonly [number, number]>> = {
     2.6 * Math.cos((SATURN_TILT_DEG * Math.PI) / 180),
     2.6 * Math.sin((SATURN_TILT_DEG * Math.PI) / 180),
   ],
+  // the outer planets (sc09b-outer), all to starboard before the galactic core, like the rest
+  uranus: [1.8, -0.2],
+  neptune: [1.8, 0.25],
+  pluto: [1.75, -0.25],
 };
 
 /** A body's centre in tour space (the ship at tour distance s is at (0, 0, -s)). */
@@ -93,8 +97,30 @@ export function scaledSpace(
 
 // ── SC07: Earth → Moon → Mars → the belt ─────────────────────────────────────────────────────
 
+/**
+ * Anchors around one planet's pass: the ship slows right down, so the approach, its moment beside
+ * the ship and the look back each get their own scroll (first try: the Moon was big for 0.07
+ * screens). `u` is the time it is abeam, `d` its tour distance, `r` its radius.
+ */
+function pass(u: number, d: number, r: number): Array<readonly [number, number]> {
+  return [
+    [u - 0.05, d - 15 * r],
+    [u - 0.02, d - 3.3 * r],
+    [u, d],
+    [u + 0.02, d + 3.3 * r],
+    [u + 0.06, d + 10 * r],
+  ];
+}
+
 /** The belt: about two fifths of the way from Mars to Jupiter. */
 export const BELT_S = tourDistance('mars') + 0.4 * (tourDistance('jupiter') - tourDistance('mars'));
+
+/** Route time at which each planet is abeam (the pass). */
+/**
+ * Mars comes sooner after the Moon (Raju, 2026-12-08: the cruise between them "still looks blank";
+ * the comets drawn there read as a light beam and were removed).
+ */
+export const SC07_PASS = { moon: 0.2, mars: 0.42 } as const;
 
 /**
  * SC07's route time u (outboundTime.ts storyU) → the ship's tour distance. Anchors: just off Earth;
@@ -105,25 +131,14 @@ export const BELT_S = tourDistance('mars') + 0.4 * (tourDistance('jupiter') - to
 export const SC07_ANCHORS: ReadonlyArray<readonly [number, number]> = (() => {
   const moon = tourDistance('moon');
   const mars = tourDistance('mars');
-  // around each pass the ship slows right down, so the planet's approach, its moment beside the
-  // ship and the look back each get their own scroll (first try: the Moon was big for 0.07 screens)
-  const pass = (u: number, d: number, r: number): Array<readonly [number, number]> => [
-    [u - 0.05, d - 15 * r],
-    [u - 0.02, d - 3.3 * r],
-    [u, d],
-    [u + 0.02, d + 3.3 * r],
-    [u + 0.06, d + 10 * r],
-  ];
   return [
     [0, 260],
-    ...pass(0.2, moon, tourRadius('moon')),
-    ...pass(0.5, mars, tourRadius('mars')),
+    ...pass(SC07_PASS.moon, moon, tourRadius('moon')),
+    ...pass(SC07_PASS.mars, mars, tourRadius('mars')),
     [0.7, BELT_S],
     [1, BELT_S + 2600],
   ];
 })();
-/** Route time at which each planet is abeam (the pass). */
-export const SC07_PASS = { moon: 0.2, mars: 0.5 } as const;
 
 /** Monotone cubic (Fritsch–Carlson) through (x, y) anchors, sorted by x; clamps outside. */
 export function monotone(anchors: ReadonlyArray<readonly [number, number]>, x: number): number {
@@ -223,41 +238,26 @@ export function sc09Pose(t: number): { s: number; y: number } {
   };
 }
 
+// ── sc09b-outer: Uranus, Neptune, Pluto ──────────────────────────────────────────────────────
+
+/** Time at which each outer planet is abeam. */
+export const OUTER_PASS = { uranus: 0.24, neptune: 0.56, pluto: 0.84 } as const;
+const OUTER_ANCHORS: ReadonlyArray<readonly [number, number]> = [
+  [0, SA + 1.5 * SR],
+  ...pass(OUTER_PASS.uranus, tourDistance('uranus'), tourRadius('uranus')),
+  ...pass(OUTER_PASS.neptune, tourDistance('neptune'), tourRadius('neptune')),
+  ...pass(OUTER_PASS.pluto, tourDistance('pluto'), tourRadius('pluto')),
+  [1, tourDistance('pluto') + 60 * tourRadius('pluto')],
+].map(([u, d]) => [u, Math.log(d)] as const);
+/** The outer planets: the ship's tour distance, and its height (it comes down from SC09's climb). */
+export function outerPose(t: number): { s: number; y: number } {
+  return {
+    s: Math.exp(monotone(OUTER_ANCHORS, t)),
+    y: SC09_RISE * (1 - smooth01(t / 0.18)),
+  };
+}
+
 // ── Between the planets ──────────────────────────────────────────────────────────────────────
-
-/**
- * Comets crossing the long empty legs (Raju, 2026-12-08: "nothing in between causes a blank").
- * Tour position of the nucleus (x, y off the flight line; s along it), its coma's radius and its
- * tail's length, in tour units. The tail points away from the Sun.
- */
-export interface Comet {
-  readonly at: readonly [number, number, number];
-  readonly coma: number;
-  readonly tail: number;
-}
-export const COMETS: readonly Comet[] = [
-  // between the Moon and Mars, high on the port side (the planets pass to starboard)
-  {
-    at: [-700, 420, -(tourDistance('moon') + 0.42 * (tourDistance('mars') - tourDistance('moon')))],
-    coma: 9,
-    tail: 1400,
-  },
-  // between Jupiter and Saturn, low to port
-  {
-    at: [
-      -1300,
-      -600,
-      -(tourDistance('jupiter') + 0.45 * (tourDistance('saturn') - tourDistance('jupiter'))),
-    ],
-    coma: 14,
-    tail: 2600,
-  },
-];
-
-/** A comet's nucleus relative to the ship, local units. */
-export function cometFromShip(c: Comet, s: number, out: THREE.Vector3, sx = 0, sy = 0) {
-  return out.set(c.at[0] - sx, c.at[1] - sy, c.at[2] + s).multiplyScalar(LOCAL_PER_TOUR);
-}
 
 /**
  * Space dust streaming past the ship: its drift (local units) as a pure function of the tour

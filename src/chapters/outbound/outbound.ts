@@ -38,13 +38,13 @@ const rel: ShotKey[] = [
   // ...and behind: the camera ahead of the bow looks back, the ship coming on with the Moon behind it
   { t: 0.235, position: [-40, 12, -95], target: [40, -10, 60], fov: 52 },
   // the long cruise to Mars, behind the ship
-  { t: 0.33, position: [-20, 7, 46], target: [4, 0, -90], fov: 54 },
-  // Mars (SC07_PASS.mars = 0.5): ahead-right and a little high, growing...
-  { t: 0.45, position: [-18, 4, 46], target: [30, 6, -80], fov: 44 },
+  { t: 0.3, position: [-20, 7, 46], target: [4, 0, -90], fov: 54 },
+  // Mars (SC07_PASS.mars = 0.42): ahead-right and a little high, growing...
+  { t: 0.37, position: [-18, 4, 46], target: [30, 6, -80], fov: 44 },
   // ...beside the ship, seen from below-port across the ship...
-  { t: 0.5, position: [-75, -8, 34], target: [80, 14, 15], fov: 54 },
+  { t: 0.42, position: [-75, -8, 34], target: [80, 14, 15], fov: 54 },
   // ...and behind
-  { t: 0.535, position: [-40, -4, -95], target: [40, 10, 60], fov: 52 },
+  { t: 0.455, position: [-40, -4, -95], target: [40, 10, 60], fov: 52 },
   // toward the belt: behind and above the ship for parallax
   // (from the port side: swinging over from starboard would cut through the hull)
   { t: 0.64, position: [-16, 6, 44], target: [10, 0, -90], fov: 56 },

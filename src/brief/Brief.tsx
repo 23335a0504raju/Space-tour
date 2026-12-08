@@ -469,8 +469,7 @@ export function Brief() {
           Milky Way sky, Mercury, Venus, Moon, Mars, Jupiter, Saturn (and ring), Uranus and Neptune
           textures: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>,
           licensed under <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>;
-          resized. Earth, Moon, Mars and Jupiter maps: NASA. Pluto map: NASA/JHUAPL/SwRI (New
-          Horizons), coloured.
+          resized. Earth and Moon maps: NASA. Pluto map: NASA/JHUAPL/SwRI (New Horizons), coloured.
         </p>
         <p className={styles.credits}>
           Anime worlds: 3D models from Sketchfab, modified (simplified and recompressed), credited

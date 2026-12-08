@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { createShotState, sampleKeys } from '../../engine/camera/shots.ts';
 import type { ShotKey, ShotState } from '../../engine/camera/shots.ts';
-import { CHASE_08_09, CHASE_09_10, blendShot, carry, chaseShot, run, smooth } from '../handoff.ts';
-import { GATE } from '../crossing/crossing.ts';
+import { CHASE_08_09, CHASE_09_10, blendShot, chaseShot, run, smooth } from '../handoff.ts';
 import type { Vec3 } from '../handoff.ts';
 
 /**
@@ -53,7 +52,7 @@ const keys: ShotKey[] = [
 export const SHIP_START: Vec3 = [-12, -10.5, 200];
 export const SHIP_PARK: Vec3 = [-34, -14, 105];
 export const ARRIVE = 0.3;
-/** On toward the edge of the system: up over the rings and past the planet. */
+/** On toward the outer planets: up over the rings and past the planet. */
 export const SHIP_EXIT: Vec3 = [-150, 60, -260];
 export const LEAVE = 0.84;
 export function saturnShip(t: number, out: THREE.Vector3): THREE.Vector3 {
@@ -61,10 +60,6 @@ export function saturnShip(t: number, out: THREE.Vector3): THREE.Vector3 {
   if (t < LEAVE) return out.set(...SHIP_PARK);
   return run(SHIP_PARK, SHIP_EXIT, (t - LEAVE) / (1 - LEAVE), 'in', out);
 }
-/** SC10's black hole (on its flight line, GATE.z ahead of its ship) carried into this frame. */
-export const HOLE_AHEAD: Vec3 = carry(SHIP_EXIT, [0, 0, GATE.z], [0, 0, 0]);
-/** The hole is drawn only for the way out (from the end of the rest point, out of shot). */
-export const HOLE_FROM = 0.8;
 
 const ship = new THREE.Vector3();
 const chase = createShotState();
@@ -79,7 +74,7 @@ export function saturnShot(t: number, out: ShotState): void {
     chaseShot(ship, CHASE_08_09, chase);
     blendShot(out, chase, w);
   }
-  // the way out: behind the ship again, the black hole ahead, exactly as SC10 opens
+  // the way out: behind the ship again, exactly as the outer planets open
   const leaving = smooth((t - LEAVE) / 0.1);
   if (leaving > 0) {
     chaseShot(ship, CHASE_09_10, chase);

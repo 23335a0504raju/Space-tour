@@ -37,7 +37,8 @@ describe('buildTrack', () => {
     // and the three anime worlds and Crew Record's third card lengthened (2026-11-27)
     // (and the belt's six survey outposts, for the Spotmies sites: 2026-12-08)
     // (and the tour's long passes of the Moon and Mars: 31.35, REALISM_PLAN step 4a)
-    expect(track.totalScreens).toBeLessThan(33);
+    // (and the outer planets, Uranus, Neptune and Pluto: 35.55, step 4c)
+    expect(track.totalScreens).toBeLessThan(37);
   });
 
   it('portrait tracks are shorter but keep the same proportions', () => {

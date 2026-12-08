@@ -8,6 +8,7 @@ import { sc05Ascent } from './ascent/Ascent.tsx';
 import { sc06Sunrise } from './sunrise/Sunrise.tsx';
 import { sc02Room, sc03Departure } from './greybox/origin.tsx';
 import { sc09Saturn } from './saturn/Saturn.tsx';
+import { sc09bOuter } from './outer/Outer.tsx';
 import { sc08Jupiter } from './jupiter/Jupiter.tsx';
 import { sc07Outbound } from './outbound/Outbound.tsx';
 
@@ -24,6 +25,7 @@ export const implementations: Readonly<Record<string, ChapterImpl>> = {
   'sc07-outbound': sc07Outbound,
   'sc08-jupiter': sc08Jupiter,
   'sc09-saturn': sc09Saturn,
+  'sc09b-outer': sc09bOuter,
   'sc10-crossing': sc10Crossing,
   'sc11a-discipline': sc11aDiscipline,
   'sc11b-proof': sc11bProof,

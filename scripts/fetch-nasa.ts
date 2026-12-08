@@ -4,11 +4,10 @@
  * public/assets/textures/ with KTX-Software:
  *   Earth day    Blue Marble Next Generation, July 2004, 5400×2700  → 4096×2048 + 2048×1024 KTX2
  *   Earth night  Black Marble 2016 colour, 3600×1800                → 2048×1024 KTX2
- *   Mars         Viking MDIM 2.1 colour mosaic (via Wikimedia Commons)    → 2048×1024 KTX2
  *   Moon         SVS CGI Moon Kit, LROC colour, 1K                  → 1024×512 KTX2
  *   Milky Way sky: Solar System Scope 8K star map (CC BY 4.0) → 4096×2048 + 2048×1024 UASTC KTX2
- *   Venus, Uranus, Neptune (SC10): Solar System Scope maps via Wikimedia Commons. These are CC BY 4.0
- *   (based on NASA data, colours adjusted), not public domain: credited in the Mission Brief footer.
+ *   The tour's planets (planet_*.ktx2): Solar System Scope maps via Wikimedia Commons (CC BY 4.0,
+ *   based on NASA data, credited in the Mission Brief footer) and Pluto from NASA's New Horizons.
  * All colour maps (sRGB), ETC1S, mipmapped. Prints sizes and SHA-256 for the asset register.
  * Outputs that already exist are kept (pass --force to re-encode them).
  *   node scripts/fetch-nasa.ts [--force]
@@ -62,39 +61,6 @@ const SOURCES: Source[] = [
     url: 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_1k.jpg',
     file: 'lroc_color_poles_1k.jpg',
     outputs: [['moon_1k.ktx2', '1024x512']],
-  },
-  {
-    id: 'mars',
-    // Viking MDIM 2.1 colorized global mosaic (NASA/JPL/USGS, public domain) via Wikimedia Commons
-    url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Mars_Viking_MDIM21_ClrMosaic_1km.jpg?width=2048',
-    file: 'mars_viking_mdim21_2048.jpg',
-    outputs: [['mars_2k.ktx2', '2048x1024']],
-  },
-  {
-    id: 'jupiter',
-    // Cassini narrow-angle cylindrical map, PIA07782 (NASA/JPL/SSI), via Wikimedia Commons
-    url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Jupiter_Cylindrical_Map_-_Dec_2000_PIA07782.jpg?width=2048',
-    file: 'jupiter_pia07782_2048.jpg',
-    outputs: [['jupiter_2k.ktx2', '2048x1024']],
-  },
-  {
-    id: 'venus',
-    // cloud tops (what Venus looks like from space); Solar System Scope, CC BY 4.0, via Commons
-    url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Solarsystemscope_texture_2k_venus_atmosphere.jpg',
-    file: 'sss_2k_venus_atmosphere.jpg',
-    outputs: [['venus_1k.ktx2', '1024x512']],
-  },
-  {
-    id: 'uranus',
-    url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Solarsystemscope_texture_2k_uranus.jpg',
-    file: 'sss_2k_uranus.jpg',
-    outputs: [['uranus_1k.ktx2', '1024x512']],
-  },
-  {
-    id: 'neptune',
-    url: 'https://commons.wikimedia.org/wiki/Special:FilePath/Solarsystemscope_texture_2k_neptune.jpg',
-    file: 'sss_2k_neptune.jpg',
-    outputs: [['neptune_1k.ktx2', '1024x512']],
   },
   {
     id: 'milky_way',
