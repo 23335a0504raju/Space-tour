@@ -585,7 +585,11 @@ function JourneyCanvas() {
     }
     return cache.px;
   }, [restProgress, master]);
-  usePacedWheel(!prefersReducedMotion() && entered, restPixels);
+  const cardShown = useCallback(() => {
+    for (const entry of links.overlays.values()) if (entry.entering) return false;
+    return true;
+  }, [links]);
+  usePacedWheel(!prefersReducedMotion() && entered, restPixels, cardShown);
 
   const composerRef = useRef<EffectComposerImpl>(null);
   const tier = useJourneyStore((s) => s.tier);

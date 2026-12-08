@@ -31,6 +31,8 @@ export interface OverlayEntry {
   readonly reveal?: { progress(p: number): unknown };
   last: number;
   visible: boolean;
+  /** Making its entrance (wanted, not yet fully shown): the wheel waits on it (pacing.ts). */
+  entering?: boolean;
 }
 
 /** Mutable registries shared between the DOM layer and the render loop (not React state). */
@@ -143,6 +145,7 @@ export function Director({ master, frame, links }: Props) {
           ? 1
           : 0;
       const o = easeVisibility(entry.last, wanted, seconds);
+      entry.entering = wanted === 1 && o < 1;
       if (o === entry.last) continue;
       entry.last = o;
       // one value per panel; CSS derives the panel fade and the staged reveal of its parts from

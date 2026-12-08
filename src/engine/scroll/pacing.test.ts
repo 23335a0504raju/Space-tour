@@ -6,6 +6,7 @@ import {
   detent,
   detentRests,
   noteArrival,
+  releaseQueued,
   admitWheel,
   chargeBurst,
   clampLead,
@@ -148,35 +149,68 @@ describe('scroll pacing', () => {
       // unmerged, the old first-match lookup pinned the page between the two
       const close = [1000, 1004.5, 2000];
       noteArrival(d, close, 1004.5, 0, 1);
-      expect(detent(d, close, 1004.5, 1104.5, DETENT.holdMs + 1, 2)).toBe(1104.5);
+      expect(detent(d, close, 1004.5, 1104.5, 500, 2, true)).toBe(1104.5);
     });
     it('a wheel moving down stops on the next card instead of passing it', () => {
       const d = createDetent();
-      expect(detent(d, rests, 900, 1100, 0, 1)).toBe(1000);
-      // and further events of the same gesture stay there while the card makes its entrance
+      expect(detent(d, rests, 900, 1100, 0, 1, false)).toBe(1000);
+      // the momentum that brought it there cannot carry it past, even once the card is shown
       noteArrival(d, rests, 1000, 100, 1);
-      expect(detent(d, rests, 1000, 1200, 200, 1)).toBe(1000);
-      expect(detent(d, rests, 1000, 1200, 1000, 1)).toBe(1000);
-      // a wheel that never pauses is let through once the card has had its time
-      expect(detent(d, rests, 1000, 1200, 100 + DETENT.continuousMs, 1)).toBe(1200);
+      expect(detent(d, rests, 1000, 1200, 200, 1, true)).toBe(1000);
+      expect(detent(d, rests, 1000, 1200, 900, 1, true)).toBe(1000);
+      // a wheel that never pauses is let through after a while
+      expect(detent(d, rests, 1000, 1200, 100 + DETENT.continuousMs, 1, true)).toBe(1200);
     });
-    it('a new gesture after the hold moves on, to the next card at most', () => {
+    it('a new gesture moves on as soon as the card is shown, to the next card at most', () => {
       const d = createDetent();
       noteArrival(d, rests, 1000, 0, 1);
-      expect(detent(d, rests, 1000, 1200, DETENT.holdMs - 1, 2)).toBe(1000);
-      expect(detent(d, rests, 1000, 1200, DETENT.holdMs + 1, 2)).toBe(1200);
-      expect(detent(d, rests, 1000, 2500, DETENT.holdMs + 1, 2)).toBe(2000);
+      expect(detent(d, rests, 1000, 1200, 50, 2, true)).toBe(1200);
+      const e = createDetent();
+      noteArrival(e, rests, 1000, 0, 1);
+      expect(detent(e, rests, 1000, 2500, 50, 2, true)).toBe(2000);
+    });
+    it('scrolls made while the card comes in are kept and carry the page on once it is shown', () => {
+      const d = createDetent();
+      noteArrival(d, rests, 1000, 0, 1);
+      expect(detent(d, rests, 1000, 1100, 100, 2, false)).toBe(1000);
+      expect(detent(d, rests, 1000, 1100, 300, 3, false)).toBe(1000);
+      expect(releaseQueued(d, rests, false)).toBeNull();
+      expect(releaseQueued(d, rests, true)).toBe(1200);
+      // released once; the page is free to leave
+      expect(releaseQueued(d, rests, true)).toBeNull();
+      expect(detent(d, rests, 1000, 1100, 400, 4, true)).toBe(1100);
+      // the momentum of the arriving gesture is not kept
+      const e = createDetent();
+      noteArrival(e, rests, 1000, 0, 1);
+      expect(detent(e, rests, 1000, 1100, 100, 1, false)).toBe(1000);
+      expect(releaseQueued(e, rests, true)).toBeNull();
+    });
+    it('leaving a card, one gesture glides to a next card less than glide screens away', () => {
+      const near = [1000, 1400, 3000];
+      const d = createDetent();
+      noteArrival(d, near, 1000, 0, 1);
+      // 400 px is within 0.65 of a 900 px screen
+      expect(detent(d, near, 1000, 1100, 50, 2, true, 900)).toBe(1400);
+      // a far card is not glided to
+      const e = createDetent();
+      noteArrival(e, near, 1400, 0, 1);
+      expect(detent(e, near, 1400, 1500, 50, 2, true, 900)).toBe(1500);
+      // queued scrolls glide the same way
+      const f = createDetent();
+      noteArrival(f, near, 1000, 0, 1);
+      detent(f, near, 1000, 1100, 50, 2, false, 900);
+      expect(releaseQueued(f, near, true, 900)).toBe(1400);
     });
     it('works the same scrolling back up', () => {
       const d = createDetent();
-      expect(detent(d, rests, 2100, 1900, 0, 1)).toBe(2000);
+      expect(detent(d, rests, 2100, 1900, 0, 1, false)).toBe(2000);
       noteArrival(d, rests, 2000, 0, 1);
-      expect(detent(d, rests, 2000, 900, DETENT.holdMs + 1, 3)).toBe(1000);
+      expect(detent(d, rests, 2000, 900, 500, 3, true)).toBe(1000);
     });
     it('moving between cards is free', () => {
       const d = createDetent();
-      expect(detent(d, rests, 1200, 1500, 0, 1)).toBe(1500);
-      expect(detent(d, rests, 2100, 3000, 0, 1)).toBe(3000);
+      expect(detent(d, rests, 1200, 1500, 0, 1, true)).toBe(1500);
+      expect(detent(d, rests, 2100, 3000, 0, 1, true)).toBe(3000);
     });
   });
 });

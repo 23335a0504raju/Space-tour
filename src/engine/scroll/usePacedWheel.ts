@@ -9,6 +9,7 @@ import {
   detent,
   follow,
   noteArrival,
+  releaseQueued,
   wheelStep,
 } from './pacing.ts';
 
@@ -16,9 +17,14 @@ import {
  * Desktop wheel/trackpad governor. Touch, keyboard, scrollbar drags and programmatic jumps stay
  * native: we only follow them (when the page moves by itself, the target re-syncs to it). Runs on
  * the GSAP ticker, the one clock. Disabled for reduced motion, where the journey is a photo story.
- * `rests()` gives the cards' rest points in page px (ascending): the wheel stops on each (pacing.ts).
+ * `rests()` gives the cards' rest points in page px (ascending): the wheel stops on each until
+ * `cardShown()` says the card there has fully appeared (pacing.ts).
  */
-export function usePacedWheel(enabled: boolean, rests: () => readonly number[]): void {
+export function usePacedWheel(
+  enabled: boolean,
+  rests: () => readonly number[],
+  cardShown: () => boolean,
+): void {
   useEffect(() => {
     if (!enabled) return;
     let target = window.scrollY;
@@ -39,8 +45,10 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
       if (Math.abs(window.scrollY - last) > 2) target = window.scrollY;
       const from = target;
       target = Math.min(max(), Math.max(0, target + wheelStep(e.deltaY, e.deltaMode, vh)));
-      target = detent(stop, rests(), from, target, performance.now(), burst.stream);
-      target = clampLead(window.scrollY, target, vh);
+      const r = rests();
+      target = detent(stop, r, from, target, performance.now(), burst.stream, cardShown(), vh);
+      // a stop (or the glide to one) is reached whole; any other target stays near the page
+      if (!r.includes(target)) target = clampLead(window.scrollY, target, vh);
     };
     const tick = () => {
       noteArrival(stop, rests(), window.scrollY, performance.now(), burst.stream);
@@ -49,8 +57,15 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
         last = window.scrollY;
         return;
       }
-      if (target === window.scrollY) return;
       const vh = window.innerHeight;
+      // scrolls made while the card came in carry the page on once it is shown
+      if (stop.pending !== 0 && !stop.open) {
+        const r = rests();
+        const queued = releaseQueued(stop, r, cardShown(), vh);
+        if (queued !== null)
+          target = r.includes(queued) ? queued : clampLead(window.scrollY, queued, vh);
+      }
+      if (target === window.scrollY) return;
       const next = follow(window.scrollY, target, gsap.ticker.deltaRatio());
       chargeBurst(burst, next - window.scrollY, target - window.scrollY, vh);
       window.scrollTo({ top: next, behavior: 'instant' });
@@ -62,5 +77,5 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
       window.removeEventListener('wheel', onWheel);
       gsap.ticker.remove(tick);
     };
-  }, [enabled, rests]);
+  }, [enabled, rests, cardShown]);
 }
