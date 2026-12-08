@@ -38,6 +38,7 @@ import type { QualityTier } from '../quality/pixelBudget.ts';
 import { buildTrack, classifyAspect, progressFor } from '../scroll/resolver.ts';
 import { sectionIndexFor, sections } from '../../chapters/sections.ts';
 import { ScrollTrack } from '../scroll/ScrollTrack.tsx';
+import { detentRests } from '../scroll/pacing.ts';
 import { usePacedWheel } from '../scroll/usePacedWheel.ts';
 import { useScrollMaster } from '../scroll/useScrollMaster.ts';
 import { preloadJourney } from '../assets/preload.ts';
@@ -564,7 +565,27 @@ function JourneyCanvas() {
       unsubscribe();
     };
   }, [setAssetsReady]);
-  usePacedWheel(!prefersReducedMotion() && entered);
+  // every card's rest point, in page px: the wheel stops on each so no card is passed half drawn
+  const restProgress = useMemo(
+    () =>
+      chapters
+        .flatMap((c) => c.restPoints.map((r) => progressFor(track, c.id, r)))
+        .sort((a, b) => a - b),
+    [track],
+  );
+  // recomputed only when the page's height changes (no allocation per frame)
+  const restCache = useRef({ height: -1, from: [] as readonly number[], px: [] as number[] });
+  const restPixels = useCallback(() => {
+    const height = document.documentElement.scrollHeight;
+    const cache = restCache.current;
+    if (cache.height !== height || cache.from !== restProgress) {
+      cache.height = height;
+      cache.from = restProgress;
+      cache.px = detentRests(restProgress.map(master.scrollFor));
+    }
+    return cache.px;
+  }, [restProgress, master]);
+  usePacedWheel(!prefersReducedMotion() && entered, restPixels);
 
   const composerRef = useRef<EffectComposerImpl>(null);
   const tier = useJourneyStore((s) => s.tier);

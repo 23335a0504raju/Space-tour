@@ -23,6 +23,8 @@ export interface ScrollMaster {
   jumpTo(progress: number): void;
   /** Scroll the page to a master progress (keyboard rest-point stepping). */
   scrollToProgress(progress: number, smooth: boolean): void;
+  /** Scroll position (px) of a master progress value. */
+  scrollFor(progress: number): number;
 }
 
 export interface ScrollMasterOptions {
@@ -101,6 +103,13 @@ export function useScrollMaster(
     timeline.progress(p);
   }, []);
 
+  /** The page's scroll position (px) for a master progress value. */
+  const scrollFor = useCallback((progress: number) => {
+    const trigger = triggerRef.current;
+    if (!trigger) return 0;
+    return trigger.start + (trigger.end - trigger.start) * Math.min(1, Math.max(0, progress));
+  }, []);
+
   const scrollToProgress = useCallback((progress: number, smooth: boolean) => {
     const trigger = triggerRef.current;
     if (!trigger) return;
@@ -114,5 +123,8 @@ export function useScrollMaster(
   // Stable identity: consumers put this in effect/callback deps. (A fresh object per render
   // caused an infinite update loop via the store's navigate callback; found in P2 e2e.)
   const state = stateRef.current;
-  return useMemo(() => ({ state, jumpTo, scrollToProgress }), [state, jumpTo, scrollToProgress]);
+  return useMemo(
+    () => ({ state, jumpTo, scrollToProgress, scrollFor }),
+    [state, jumpTo, scrollToProgress, scrollFor],
+  );
 }

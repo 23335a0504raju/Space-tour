@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DETENT,
   PACING,
+  createDetent,
+  detent,
+  detentRests,
+  noteArrival,
   admitWheel,
   chargeBurst,
   clampLead,
@@ -127,5 +132,51 @@ describe('scroll pacing', () => {
     let b = 0;
     for (let i = 0; i < 60; i += 1) b = follow(b, 100, 2);
     expect(b).toBe(100);
+  });
+
+  describe('card stops', () => {
+    it('the follower reaches a target a few pixels away (whole-pixel scrolling)', () => {
+      let y = 3193;
+      for (let i = 0; i < 10; i += 1) y = Math.round(follow(y, 3196, 1));
+      expect(y).toBe(3196);
+    });
+    const rests = [1000, 2000];
+    it('two rest points a pixel apart are one stop, and the wheel moves on from it', () => {
+      const merged = detentRests([2000, 1001.4, 999.8]);
+      expect(merged).toEqual([1000, 2000]);
+      const d = createDetent();
+      // unmerged, the old first-match lookup pinned the page between the two
+      const close = [1000, 1004.5, 2000];
+      noteArrival(d, close, 1004.5, 0, 1);
+      expect(detent(d, close, 1004.5, 1104.5, DETENT.holdMs + 1, 2)).toBe(1104.5);
+    });
+    it('a wheel moving down stops on the next card instead of passing it', () => {
+      const d = createDetent();
+      expect(detent(d, rests, 900, 1100, 0, 1)).toBe(1000);
+      // and further events of the same gesture stay there while the card makes its entrance
+      noteArrival(d, rests, 1000, 100, 1);
+      expect(detent(d, rests, 1000, 1200, 200, 1)).toBe(1000);
+      expect(detent(d, rests, 1000, 1200, 1000, 1)).toBe(1000);
+      // a wheel that never pauses is let through once the card has had its time
+      expect(detent(d, rests, 1000, 1200, 100 + DETENT.continuousMs, 1)).toBe(1200);
+    });
+    it('a new gesture after the hold moves on, to the next card at most', () => {
+      const d = createDetent();
+      noteArrival(d, rests, 1000, 0, 1);
+      expect(detent(d, rests, 1000, 1200, DETENT.holdMs - 1, 2)).toBe(1000);
+      expect(detent(d, rests, 1000, 1200, DETENT.holdMs + 1, 2)).toBe(1200);
+      expect(detent(d, rests, 1000, 2500, DETENT.holdMs + 1, 2)).toBe(2000);
+    });
+    it('works the same scrolling back up', () => {
+      const d = createDetent();
+      expect(detent(d, rests, 2100, 1900, 0, 1)).toBe(2000);
+      noteArrival(d, rests, 2000, 0, 1);
+      expect(detent(d, rests, 2000, 900, DETENT.holdMs + 1, 3)).toBe(1000);
+    });
+    it('moving between cards is free', () => {
+      const d = createDetent();
+      expect(detent(d, rests, 1200, 1500, 0, 1)).toBe(1500);
+      expect(detent(d, rests, 2100, 3000, 0, 1)).toBe(3000);
+    });
   });
 });
