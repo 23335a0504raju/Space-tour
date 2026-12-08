@@ -13,6 +13,9 @@ import {
   ARRIVAL,
   COCKPIT_DOOR,
   PILOT_SEAT,
+  LEG_REST,
+  SEAT_FOOTPRINT,
+  SEAT_X,
   arrivalAt,
   arrivalDistance,
   arrivalKeys,
@@ -32,6 +35,8 @@ import { HoloPanes } from '../holo/HoloPanes.tsx';
 import { ATLAS, GLOBE, PANES, SCREENS } from './holoLayout.ts';
 import { createCockpitAtlas } from './screens.ts';
 import { Ignition } from './Ignition.tsx';
+import { MergedStatic } from '../../engine/MergedStatic.tsx';
+import { Hull } from './Hull.tsx';
 
 /**
  * SC04 Cockpit (P3 vertical slice): code-built near-future cockpit with Poly Haven CC0 panel
@@ -144,7 +149,15 @@ function useCouch(): Couch {
  * edges, dark cushions, side wings, headrest with ears, raised leg rest and a harness.
  * Faces -z; origin on the floor.
  */
-function Seat({ position, couch }: { position: [number, number, number]; couch: Couch }) {
+function Seat({
+  position,
+  couch,
+  legRest = LEG_REST.raised,
+}: {
+  position: [number, number, number];
+  couch: Couch;
+  legRest?: number;
+}) {
   const { shell, pad, strap, metal, geo } = couch;
   return (
     <group position={position}>
@@ -176,7 +189,7 @@ function Seat({ position, couch }: { position: [number, number, number]; couch: 
           </group>
         ))}
         {/* raised leg rest */}
-        <group position={[0, -0.01, -0.3]} rotation={[0.5, 0, 0]}>
+        <group position={[0, -0.01, -0.3]} rotation={[legRest, 0, 0]}>
           <mesh geometry={geo.leg} position={[0, 0, -0.2]} material={shell} />
           <mesh geometry={geo.legPad} position={[0, 0.055, -0.2]} material={pad} />
         </group>
@@ -322,28 +335,6 @@ const pilotDrive: Drive = (t, api, body, elapsed) => {
   }
 };
 
-/** The lift cab behind the rear bulkhead: a small lit box he steps out of. */
-function LiftCab() {
-  return (
-    <group position={[0.9, 0, 2.12]}>
-      <mesh position={[0, 1.2, 0]}>
-        <boxGeometry args={[1.1, 2.4, 1.04]} />
-        <meshStandardMaterial
-          color="#c9d0da"
-          roughness={0.55}
-          metalness={0.3}
-          side={THREE.BackSide}
-        />
-      </mesh>
-      <mesh position={[0, 2.38, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.8, 0.6]} />
-        <meshBasicMaterial color={new THREE.Color(2.2, 2.3, 2.5)} toneMapped={false} />
-      </mesh>
-      <pointLight position={[0, 2.1, 0]} color="#e8f0ff" intensity={2.4} distance={3} decay={2} />
-    </group>
-  );
-}
-
 function CockpitScene({ id, frame }: ChapterSceneProps) {
   const door = useMemo(() => ({ current: 0 }), []);
   const screens = useMemo(() => ({ current: 0 }), []);
@@ -355,48 +346,51 @@ function CockpitScene({ id, frame }: ChapterSceneProps) {
     ignitionAt(frame.t, ignition);
   });
   const shadows = useJourneyStore((s) => s.tier === 'balanced');
-  const hull = useCabinSurface('wall', [5, 3], '#4a515c');
-  const deck = useCabinSurface('floor', [4, 3], '#9aa0aa');
+  const bulkhead = useCabinSurface('wall', [2, 2.5]);
   const couch = useCouch();
+  const shell = useMemo(() => new THREE.MeshStandardMaterial(SHELL), []);
+  useDisposeOnUnmount(shell);
 
   return (
     <group>
       <RoomLighting />
-      {/* hull: half-cylinder shell around the crew (inside faces), floor, rear bulkhead */}
-      <mesh position={[0, 1.0, -0.1]} rotation={[Math.PI / 2, 0, 0]} material={hull}>
-        <cylinderGeometry args={[1.9, 1.9, 3.4, 32, 1, true, -Math.PI / 2 - 0.15, Math.PI + 0.3]} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.1]} material={deck} receiveShadow>
-        <planeGeometry args={[3.6, 3.4]} />
-      </mesh>
-      {/* rear bulkhead, with the lift doorway x ∈ [0.35, 1.45], y ∈ [0, 2.3] */}
-      <mesh position={[-0.775, 1.4, 1.6]} rotation={[0, Math.PI, 0]} material={hull}>
-        <planeGeometry args={[2.25, 2.8]} />
-      </mesh>
-      <mesh position={[1.675, 1.4, 1.6]} rotation={[0, Math.PI, 0]} material={hull}>
-        <planeGeometry args={[0.45, 2.8]} />
-      </mesh>
-      <mesh position={[0.9, 2.55, 1.6]} rotation={[0, Math.PI, 0]} material={hull}>
-        <planeGeometry args={[1.1, 0.5]} />
-      </mesh>
-      <LiftCab />
+      <Hull />
+      <MergedStatic>
+        {/* rear bulkhead, with the lift doorway x ∈ [0.35, 1.45], y ∈ [0, 2.3] */}
+        <mesh position={[-0.775, 1.4, 1.6]} rotation={[0, Math.PI, 0]} material={bulkhead}>
+          <planeGeometry args={[2.25, 2.8]} />
+        </mesh>
+        <mesh position={[1.675, 1.4, 1.6]} rotation={[0, Math.PI, 0]} material={bulkhead}>
+          <planeGeometry args={[0.45, 2.8]} />
+        </mesh>
+        <mesh position={[0.9, 2.55, 1.6]} rotation={[0, Math.PI, 0]} material={bulkhead}>
+          <planeGeometry args={[1.1, 0.5]} />
+        </mesh>
+      </MergedStatic>
+      {/* the light in the lift cab he steps out of */}
+      <pointLight
+        position={[0.9, 2.1, 2.12]}
+        color="#e8f0ff"
+        intensity={1.8}
+        distance={3}
+        decay={2}
+      />
       <LiftDoor position={COCKPIT_DOOR} rotationY={Math.PI} open={door} />
 
-      {/* front bulkhead with the windscreen opening x ∈ [-1.25, 1.25], y ∈ [1.4, 2.15] */}
-      <mesh position={[0, 0.65, -1.75]}>
-        <boxGeometry args={[3.8, 1.3, 0.1]} />
-        <meshStandardMaterial {...SHELL} />
-      </mesh>
-      <mesh position={[0, 2.675, -1.75]}>
-        <boxGeometry args={[3.8, 0.55, 0.1]} />
-        <meshStandardMaterial {...SHELL} />
-      </mesh>
-      {[-1, 1].map((k) => (
-        <mesh key={k} position={[k * 1.75, 1.85, -1.75]}>
-          <boxGeometry args={[0.3, 1.1, 0.1]} />
-          <meshStandardMaterial {...SHELL} />
+      <MergedStatic>
+        {/* front bulkhead with the windscreen opening x ∈ [-1.25, 1.25], y ∈ [1.4, 2.15] */}
+        <mesh material={shell} position={[0, 0.65, -1.75]}>
+          <boxGeometry args={[3.8, 1.3, 0.1]} />
         </mesh>
-      ))}
+        <mesh material={shell} position={[0, 2.675, -1.75]}>
+          <boxGeometry args={[3.8, 0.55, 0.1]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh material={shell} key={k} position={[k * 1.75, 1.85, -1.75]}>
+            <boxGeometry args={[0.3, 1.1, 0.1]} />
+          </mesh>
+        ))}
+      </MergedStatic>
       {[-0.55, 0.55].map((x) => (
         <mesh key={x} position={[x, 1.85, -1.72]}>
           <boxGeometry args={[0.07, 1.1, 0.08]} />
@@ -482,8 +476,10 @@ function CockpitScene({ id, frame }: ChapterSceneProps) {
         />
       ))}
       <Pedestal />
-      <Seat position={[-0.5, 0, -0.2]} couch={couch} />
-      <Seat position={[0.55, 0, -0.2]} couch={couch} />
+      <MergedStatic>
+        <Seat position={[SEAT_X[0], 0, SEAT_FOOTPRINT.z]} couch={couch} legRest={LEG_REST.folded} />
+        <Seat position={[SEAT_X[1], 0, SEAT_FOOTPRINT.z]} couch={couch} />
+      </MergedStatic>
       <Suspense
         fallback={<StandIn position={[-0.5, 0.18, -0.22]} rotation={[0, Math.PI, 0]} seated />}
       >
@@ -495,7 +491,7 @@ function CockpitScene({ id, frame }: ChapterSceneProps) {
       <pointLight
         position={[0, 1.9, 0.9]}
         color="#dfe8ff"
-        intensity={3.2}
+        intensity={2.4}
         distance={4.5}
         decay={2}
       />

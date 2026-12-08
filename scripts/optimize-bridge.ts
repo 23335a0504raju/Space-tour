@@ -67,6 +67,9 @@ const REMOVE_BOXES = [
   { minX: -4.6, maxX: -4.0, minY: 3.1, maxY: 4.5, minZ: -1.25, maxZ: 0.1 },
   // the seat on the platform's walkway itself (raycast: room (-5.0, -5.2), back up to 1.7 m)
   { minX: -5.25, maxX: -4.35, minY: 3.1, maxY: 4.5, minZ: -0.45, maxZ: 0.65 },
+  // the rail across the lift car, which the astronaut walked straight through (review 2026-12-08):
+  // its posts too; room x -5.8…-5.05, y 0.04…1.2, z -9.12…-7.96 (the floor is below)
+  { minX: -5.6, maxX: -4.85, minY: 2.59, maxY: 3.75, minZ: -3.82, maxZ: -2.66 },
 ];
 let removed = 0;
 for (const node of root.listNodes()) {
@@ -97,7 +100,9 @@ for (const node of root.listNodes()) {
     idx.setArray(new Uint32Array(keep));
   }
 }
-console.log(`removed ${removed} triangles (the crew seats beside the desk and on the walk)`);
+console.log(
+  `removed ${removed} triangles (crew seats beside the desk and on the walk, the lift rail)`,
+);
 
 // ── 1c. the loose parts those cuts left behind ─────────────────────────────
 // Casters and an armrest fell outside the boxes and hung round the astronaut's legs during the

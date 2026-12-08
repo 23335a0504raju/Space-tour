@@ -44,7 +44,7 @@ import { preloadJourney } from '../assets/preload.ts';
 import { compileChapter, POST_OUTPUT, SCREEN_OUTPUT } from '../assets/warm.ts';
 import { fitCards } from '../../ui/fitCards.ts';
 import { prepaintCards } from '../../ui/prepaint.ts';
-import { uploadGeometry } from '../assets/uploadGeometry.ts';
+import { primeChapter, uploadGeometry } from '../assets/uploadGeometry.ts';
 import type { Output } from '../assets/warm.ts';
 import { getEnvironment } from '../environment.ts';
 import { useJourneyStore } from '../store.ts';
@@ -58,6 +58,11 @@ import styles from './Journey.module.css';
 const SCRUB = true;
 /** Chapters kept mounted around the active one (lifecycle "warm" window). */
 const WARM_WINDOW = 1;
+/**
+ * At the start the window reaches one further, to the cockpit (chapter index 2), so it is built
+ * behind the start gate instead of while the visitor walks to the lift (a freeze at the doors).
+ */
+const OPENING_LAST = 2;
 /** Slow networks: stop waiting for the full download after this and stream the rest. */
 const PRELOAD_GIVE_UP_MS = 45_000;
 
@@ -289,7 +294,15 @@ function ChapterSlot({
       void pending
         .then(() => {
           // its vertex buffers too, while still hidden (src/engine/assets/uploadGeometry.ts)
-          if (live && frame.id !== id) uploadGeometry(gl, camera, group);
+          if (!live || frame.id === id) return;
+          const index = chapters.findIndex((c) => c.id === id);
+          const opening = useJourneyStore.getState().activeIndex === 0 && index <= OPENING_LAST;
+          if (!opening) {
+            uploadGeometry(gl, camera, group);
+            return;
+          }
+          primeChapter(gl, camera, group, environment);
+          if (index === OPENING_LAST) useJourneyStore.getState().setOpeningWarm();
         })
         .finally(() => {
           performance.mark(`warm:${id}:end`);
@@ -670,7 +683,10 @@ function JourneyCanvas() {
 
   const dpr = dprForBudget(viewport.w, viewport.h, window.devicePixelRatio, PIXEL_BUDGET_MP[tier]);
   const mounted = assetsReady
-    ? chapters.filter((_, i) => Math.abs(i - activeIndex) <= WARM_WINDOW)
+    ? chapters.filter(
+        (_, i) =>
+          Math.abs(i - activeIndex) <= WARM_WINDOW || (activeIndex === 0 && i === OPENING_LAST),
+      )
     : [];
   // Low tier has no post chain; it gets a minimal one only while art-style chapters are near.
   const lowStyle = tier !== 'balanced' && mounted.some((c) => c.act === 'beyond');

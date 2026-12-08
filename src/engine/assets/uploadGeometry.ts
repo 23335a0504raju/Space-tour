@@ -61,3 +61,55 @@ export function uploadGeometry(
     gl.info.autoReset = autoReset;
   }
 }
+
+const primeStage = new THREE.Scene();
+const primeTarget = new THREE.WebGLRenderTarget(1, 1);
+
+/**
+ * Draws a hidden chapter once, exactly as it will be drawn into the post chain, into a 1×1 target.
+ * `compileAsync` leaves out the shadow pass, so the cockpit's shadow program for the skinned
+ * astronaut linked on its first visible frame (180–300 ms at the lift, measure-freezes --why), along
+ * with whatever else only a real draw creates. For the opening chapters only, behind the start gate:
+ * it blocks while it links.
+ */
+export function primeChapter(
+  gl: THREE.WebGLRenderer,
+  camera: THREE.Camera,
+  group: THREE.Group,
+  environment: THREE.Texture | null,
+): void {
+  const parent = group.parent;
+  if (!parent) return;
+  const index = parent.children.indexOf(group);
+  const culled: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    if (o.frustumCulled) {
+      o.frustumCulled = false;
+      culled.push(o);
+    }
+  });
+  const wasVisible = group.visible;
+  const previous = gl.getRenderTarget();
+  const toneMapping = gl.toneMapping;
+  const autoReset = gl.info.autoReset;
+  gl.info.autoReset = false;
+  primeStage.environment = environment;
+  primeStage.add(group);
+  group.visible = true;
+  try {
+    gl.setRenderTarget(primeTarget);
+    gl.toneMapping = THREE.NoToneMapping;
+    gl.shadowMap.needsUpdate = true;
+    gl.render(primeStage, camera);
+  } finally {
+    group.visible = wasVisible;
+    primeStage.remove(group);
+    primeStage.environment = null;
+    parent.children.splice(index, 0, group);
+    group.parent = parent;
+    for (const o of culled) o.frustumCulled = true;
+    gl.setRenderTarget(previous);
+    gl.toneMapping = toneMapping;
+    gl.info.autoReset = autoReset;
+  }
+}

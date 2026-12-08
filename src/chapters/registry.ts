@@ -64,8 +64,8 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Outbound',
     act: 'transit',
     artStyle: 'realistic',
-    screens: 1.6,
-    restPoints: [0.8],
+    screens: 2.4, // two stops in the belt: the Spotmies sites, then the other projects
+    restPoints: [0.76, 0.93],
     briefAnchor: 'projects',
   },
   {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * What the first scenes (SC02 room, SC03 departure: the start gate's warm window) need. The start
- * gate waits for these only; everything else keeps downloading in the background while the visitor
+ * What the first scenes (SC02 room, SC03 departure, SC04 cockpit: the start gate's warm window)
+ * need. The start gate waits for these only; everything else keeps downloading in the background while the visitor
  * reads the title (it used to wait for all ~17 MB, half of it the far chapters' models).
  */
 export const CRITICAL_ASSETS: readonly string[] = [
@@ -24,6 +24,8 @@ export const CRITICAL_ASSETS: readonly string[] = [
   '/assets/textures/earth_day_2k.ktx2',
   // the hologram on the desk
   '/assets/me/hologram.ktx2',
+  // the launch pad seen through the cockpit's windscreen
+  '/assets/models/launch-pad.glb',
 ];
 
 /**
@@ -34,9 +36,8 @@ export const CRITICAL_ASSETS: readonly string[] = [
 export const JOURNEY_ASSETS: readonly string[] = [
   ...CRITICAL_ASSETS,
   // background, in the order the journey meets them
-  // ship and space (SC04 cockpit, SC05 launch)
+  // ship and space (SC05 launch onwards)
   '/assets/models/helvela.glb',
-  '/assets/models/launch-pad.glb',
   '/assets/models/nasa_bennu.glb',
   '/assets/models/nasa_bennu_mid.glb',
   '/assets/models/nasa_bennu_lo.glb',
@@ -78,6 +79,12 @@ export const JOURNEY_ASSETS: readonly string[] = [
   '/assets/projects/smartway-traffic.webp',
   '/assets/projects/documentdb.webp',
   '/assets/projects/stash.webp',
+  '/assets/projects/sports-paramount.webp',
+  '/assets/projects/mutiny.webp',
+  '/assets/projects/chamillion.webp',
+  '/assets/projects/openplan-ai.webp',
+  '/assets/projects/referral-bazaar.webp',
+  '/assets/projects/scaleup-stories.webp',
 ];
 
 export interface PreloadProgress {

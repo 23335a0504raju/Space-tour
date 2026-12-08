@@ -7,7 +7,9 @@ import { CARD_REST, MOON_ANCHOR } from './homecoming/homecoming.ts';
 import { WORLD_TITLES, WorldTitleCard } from './anime/titles.tsx';
 import { FactText, shouldShow } from '../ui/FactText.tsx';
 import { PROJECT_MEDIA } from '../ui/projectMedia.ts';
+import { BEACONS, FLEET } from './outbound/outbound.ts';
 import { WorkCard } from './WorkCard.tsx';
+import { fleetProjects, WorkFleet } from './WorkFleet.tsx';
 import styles from './overlays.module.css';
 
 /**
@@ -22,8 +24,9 @@ export interface OverlayDef {
   /**
    * 'editorial': large type straight over the scene on a soft vignette, no panel box.
    * 'world': an anime world's floating title.
+   * 'fleet': a grid of small cards, each standing on an asteroid in the scene.
    */
-  readonly variant?: 'editorial' | 'showcase' | 'card' | 'world';
+  readonly variant?: 'editorial' | 'showcase' | 'card' | 'world' | 'fleet';
   /** Half-width of the readable band around the rest point, in local t (default 0.12). */
   readonly band?: number;
   readonly label: string;
@@ -288,15 +291,30 @@ const allOverlayDefs: readonly OverlayDef[] = [
       </>
     ),
   },
+  // the sites built in a job, one to an asteroid in the belt (outbound/FleetRocks.tsx)
+  ...experience
+    .filter((job) => fleetProjects(job).length > 0)
+    .slice(0, 1)
+    .map((job): OverlayDef => ({
+      key: `fleet-${job.id}`,
+      chapterId: 'sc07-outbound',
+      rest: FLEET.rest,
+      band: FLEET.band,
+      placement: 'center',
+      variant: 'fleet',
+      label: `Built at ${job.organisation.value}`,
+      render: () => <WorkFleet job={job} />,
+    })),
   {
     key: 'supporting',
     chapterId: 'sc07-outbound',
-    rest: 0.8,
+    rest: BEACONS.rest,
+    band: BEACONS.band,
     placement: 'right',
     label: 'More projects',
     render: () => (
       <>
-        <Kicker>Beacons in the belt</Kicker>
+        <Kicker>Beacons beyond the belt</Kicker>
         <h2 className={styles.heading}>More projects</h2>
         <ul className={styles.beacons}>
           {supporting.map((p) => (
