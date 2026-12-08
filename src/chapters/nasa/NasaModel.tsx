@@ -6,7 +6,7 @@ import { gltfExtender } from '../../engine/assets/loaders.ts';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
 
 /**
- * NASA public-domain spacecraft and asteroid models (NASA-3D-Resources; assets A030–A033),
+ * NASA public-domain spacecraft and asteroid models (NASA-3D-Resources; assets A030–A033, A075–A082),
  * optimised by `node scripts/optimize-nasa-models.ts`. The sources are in their own units, so
  * the model is centred and scaled to `size` (its longest side).
  */
@@ -17,6 +17,15 @@ export const NASA_MODELS = {
   juno: '/assets/models/nasa_juno.glb',
   landsat8: '/assets/models/nasa_landsat8.glb',
   voyager: '/assets/models/nasa_voyager.glb',
+  // the craft on SC07's legs (space/craft.ts; A075–A082)
+  iss: '/assets/models/nasa_iss.glb',
+  hubble: '/assets/models/nasa_hubble.glb',
+  goes: '/assets/models/nasa_goes.glb',
+  tdrs: '/assets/models/nasa_tdrs.glb',
+  lunarModule: '/assets/models/nasa_lunar_module.glb',
+  lro: '/assets/models/nasa_lro.glb',
+  mro: '/assets/models/nasa_mro.glb',
+  odyssey: '/assets/models/nasa_odyssey.glb',
 } as const;
 
 export type NasaModelKey = keyof typeof NASA_MODELS;
@@ -25,9 +34,12 @@ export type NasaModelKey = keyof typeof NASA_MODELS;
 export function NasaCraft({
   model,
   size,
+  doubleSide = false,
 }: {
   readonly model: NasaModelKey;
   readonly size: number;
+  /** Draw both faces (thin solar panels and dishes seen from behind). */
+  readonly doubleSide?: boolean;
 }) {
   const gl = useThree((s) => s.gl);
   const { scene } = useGLTF(NASA_MODELS[model], false, true, gltfExtender(gl));
@@ -42,6 +54,7 @@ export function NasaCraft({
       mat.flatShading = true;
       mat.metalness = Math.min(src.metalness, 0.55);
       mat.roughness = Math.max(src.roughness, 0.45);
+      if (doubleSide) mat.side = THREE.DoubleSide;
       mat.needsUpdate = true;
       m.material = mat;
       mats.push(mat);
@@ -57,7 +70,7 @@ export function NasaCraft({
     const g = new THREE.Group();
     g.add(c);
     return { root: g, materials: mats };
-  }, [scene, size]);
+  }, [scene, size, doubleSide]);
   useDisposeOnUnmount(...materials);
   return <primitive object={root} />;
 }

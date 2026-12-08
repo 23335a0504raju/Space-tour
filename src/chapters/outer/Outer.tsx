@@ -15,11 +15,10 @@ import { HOLE_RADIUS, gateOpen, holeRadiusAt } from '../crossing/crossing.ts';
 import { HOLE_AHEAD, HOLE_FROM, outerShot, shipZ } from './outer.ts';
 
 /**
- * sc09b-outer · The Outer Planets (REALISM_PLAN step 4c): Uranus on its side with its faint rings,
- * deep-blue Neptune, then little Pluto with its heart and blue haze, each passing huge beside the
+ * sc09b-outer · The Outer Planets (REALISM_PLAN step 4c): deep-blue Neptune passing huge beside the
  * ship; then the black hole, a small ring ahead (SC10 takes over from there).
  */
-const BODIES: readonly TourBody[] = ['saturn', 'uranus', 'neptune', 'pluto'];
+const BODIES: readonly TourBody[] = ['saturn', 'neptune'];
 const ENGINE = { current: 0.45 };
 const KEY = new THREE.Vector3(...LIGHT_10.direction).normalize().multiplyScalar(300);
 

@@ -1,32 +1,32 @@
+import { STOP_U } from '../space/craft.ts';
+
 /**
- * SC07's time map (pure; unit-tested). The chapter has three parts in scroll order: the cruise
- * past the Moon, Mercury and Mars; the belt, where the ship slows to a crawl and the camera visits
- * the six survey outposts (outposts.ts), one site of the Spotmies work at each; then the run out of
- * the belt toward Jupiter. `storyU` turns chapter time into the original route's time, so the ship,
- * the planets and the chase camera of the cruise are unchanged.
+ * SC07's time map (pure; unit-tested). The chapter has three parts in scroll order: the cruise past
+ * the craft, the Moon and Mars, where the camera stops beside the first five craft for the Spotmies
+ * sites (outposts.ts); the belt, a short crawl through the asteroids; then the run out of the belt
+ * toward Jupiter. `storyU` turns chapter time into the route's time, so the ship, the planets and
+ * the chase camera of the cruise are unchanged.
  */
 /**
- * The cruise past the Moon and Mars has the first 45 % (Raju, 2026-12-08: it passed in about one
- * screen, planets crowding each other); the belt keeps each outpost's share of scroll (SC07 is 7
- * screens in registry.ts: 0.41 × 7 / 5 ≈ 0.57 screens per outpost, as before).
+ * SC07 is 7.85 screens (registry.ts). The cruise has the first 5.65 (the ship slows beside each
+ * craft, space/craft.ts); the belt 1.22 (Raju, 2026-12-08: the sites moved from the belt's
+ * asteroids to the craft, so it is a fly-through now, not a tour); the run out 0.98.
  */
-export const SECTION = { from: 0.45, to: 0.86 } as const;
-/** Outposts visited in the belt (five sites; ScaleUp Stories left out, Raju 2026-12-08). */
-export const OUTPOST_COUNT = 5;
-/** Chapter time at which the camera holds on each outpost. */
-export const OUTPOST_STOPS: readonly number[] = Array.from(
-  { length: OUTPOST_COUNT },
-  (_, i) =>
-    Math.round((SECTION.from + ((i + 0.5) * (SECTION.to - SECTION.from)) / OUTPOST_COUNT) * 1000) /
-    1000,
-);
+export const SC07_SCREENS = 7.85;
+export const SECTION = {
+  from: 5.65 / SC07_SCREENS,
+  to: (5.65 + 1.22) / SC07_SCREENS,
+} as const;
+/** The craft stops that carry a site (the first five: ISS to LRO). */
+export const SITE_STOP_U: readonly number[] = STOP_U.slice(0, 5);
 /** The personal projects' card, once out of the belt. */
-export const BEACONS_STOP = 0.93;
+export const BEACONS_STOP = Math.round((SECTION.to + 0.49 / SC07_SCREENS) * 1000) / 1000;
 /**
- * Short holds, so most of each stop's scroll is the flight to the next outpost (Raju, 2026-12-08:
- * with 0.07 holds the move between two outposts fitted in one wheel notch and jumped).
+ * Short holds, so most of each stop's scroll is the flight on (Raju, 2026-12-08: with 0.07 holds
+ * the move between two outposts fitted in one wheel notch and jumped). 0.28 screens wide, kept in
+ * screens as the chapter's length changes.
  */
-export const SC07_DWELL = { width: 0.04, flatness: 0.3 } as const;
+export const SC07_DWELL = { width: 0.28 / SC07_SCREENS, flatness: 0.3 } as const;
 
 /** Route time reached at the section's ends (the ship crawls 0.7 → 0.82 through the belt). */
 const U_IN = 0.7;
@@ -81,3 +81,20 @@ export function routeZ(u: number): number {
   const k = Math.max(0, (c - EXIT.from) / (1 - EXIT.from));
   return -c * TRAVEL - k * k * EXIT.extra;
 }
+
+/** Chapter time at route time u (storyU's inverse, by bisection; storyU is monotonic). */
+export function chapterT(u: number): number {
+  let lo = 0;
+  let hi = 1;
+  for (let k = 0; k < 40; k += 1) {
+    const mid = (lo + hi) / 2;
+    if (storyU(mid) < u) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Chapter time at which the camera holds beside each site's craft (the card's rest). */
+export const OUTPOST_STOPS: readonly number[] = SITE_STOP_U.map(
+  (u) => Math.round(chapterT(u) * 1000) / 1000,
+);

@@ -202,6 +202,35 @@ describe('scroll pacing', () => {
       detent(f, near, 1000, 1100, 50, 2, false, 900);
       expect(releaseQueued(f, near, true, 900)).toBe(1400);
     });
+    it('leaving a card, one notch carries the page to where the card has gone (never past the next)', () => {
+      // the card at 1000 is gone 280 px either side of it (Raju: "takes 3 scrolls to move on")
+      const leave = (rest: number, dir: 1 | -1) => rest + dir * 280;
+      const d = createDetent();
+      noteArrival(d, rests, 1000, 0, 1);
+      expect(detent(d, rests, 1000, 1100, 50, 2, true, 0, leave)).toBe(1280);
+      // a bigger gesture still goes further
+      const e = createDetent();
+      noteArrival(e, rests, 1000, 0, 1);
+      expect(detent(e, rests, 1000, 1500, 50, 2, true, 0, leave)).toBe(1500);
+      // backwards too
+      const f = createDetent();
+      noteArrival(f, rests, 2000, 0, 1);
+      expect(detent(f, rests, 2000, 1900, 50, 2, true, 0, leave)).toBe(1720);
+      // never past the next card
+      const close = [1000, 1150];
+      const g = createDetent();
+      noteArrival(g, close, 1000, 0, 1);
+      expect(detent(g, close, 1000, 1100, 50, 2, true, 0, leave)).toBe(1150);
+      // scrolls queued while the card came in leave the same way
+      const h = createDetent();
+      noteArrival(h, rests, 1000, 0, 1);
+      detent(h, rests, 1000, 1100, 50, 2, false, 0, leave);
+      expect(releaseQueued(h, rests, true, 0, leave)).toBe(1280);
+      // still held while it arrives: the push only applies once the card may be left
+      const k = createDetent();
+      noteArrival(k, rests, 1000, 0, 1);
+      expect(detent(k, rests, 1000, 1100, 50, 1, true, 0, leave)).toBe(1000);
+    });
     it('works the same scrolling back up', () => {
       const d = createDetent();
       expect(detent(d, rests, 2100, 1900, 0, 1, false)).toBe(2000);

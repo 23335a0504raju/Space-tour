@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { Suspense, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
@@ -10,6 +10,7 @@ import { HelVela } from '../ship/HelVela.tsx';
 import { LIGHT_10, TRAVEL_STARS, smooth } from '../handoff.ts';
 import { TRAVEL_SKY } from '../space/skyFrame.ts';
 import { BlackHole } from './BlackHole.tsx';
+import { SolarSystem } from './SolarSystem.tsx';
 import {
   GATE,
   HOLE_RADIUS,
@@ -88,6 +89,10 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
   return (
     <group>
       <Starfield {...TRAVEL_STARS} follow orient={TRAVEL_SKY} fade={stars} fadeSky />
+      {/* the Sun and the eight planets behind us: the look back (solarSystem.ts) */}
+      <Suspense fallback={null}>
+        <SolarSystem />
+      </Suspense>
       <EdgeDust id={id} frame={frame} />
       <directionalLight
         ref={light}

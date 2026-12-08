@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { tourDistance, tourRadius } from './scale.ts';
 import type { Body } from './scale.ts';
+import { CRAFT_STOPS, stall } from './craft.ts';
+import type { CraftStop } from './craft.ts';
 
 /**
  * The solar-system tour in space (docs/REALISM_PLAN.md step 4; pure, unit-tested).
@@ -38,10 +40,8 @@ const OFFSET: Partial<Record<Body, readonly [number, number]>> = {
     2.6 * Math.cos((SATURN_TILT_DEG * Math.PI) / 180),
     2.6 * Math.sin((SATURN_TILT_DEG * Math.PI) / 180),
   ],
-  // the outer planets (sc09b-outer), all to starboard before the galactic core, like the rest
-  uranus: [1.8, -0.2],
+  // the last planet (sc09b-outer), to starboard before the galactic core, like the rest
   neptune: [1.8, 0.25],
-  pluto: [1.75, -0.25],
 };
 
 /** A body's centre in tour space (the ship at tour distance s is at (0, 0, -s)). */
@@ -100,44 +100,64 @@ export function scaledSpace(
 /**
  * Anchors around one planet's pass: the ship slows right down, so the approach, its moment beside
  * the ship and the look back each get their own scroll (first try: the Moon was big for 0.07
- * screens). `u` is the time it is abeam, `d` its tour distance, `r` its radius.
+ * screens). `u` is the time it is abeam, `d` its tour distance, `r` its radius; `k` scales the
+ * times (SC07's cruise has more screens per unit of route time since the craft stops, so its passes
+ * use k 0.6 for the same scroll as before). `approach`: drop the far approach anchor (a craft stop
+ * takes its place).
  */
-function pass(u: number, d: number, r: number): Array<readonly [number, number]> {
+function pass(
+  u: number,
+  d: number,
+  r: number,
+  k = 1,
+  approach = true,
+): Array<readonly [number, number]> {
   return [
-    [u - 0.05, d - 15 * r],
-    [u - 0.02, d - 3.3 * r],
+    ...(approach ? [[u - 0.05 * k, d - 15 * r] as const] : []),
+    [u - 0.02 * k, d - 3.3 * r],
     [u, d],
-    [u + 0.02, d + 3.3 * r],
-    [u + 0.06, d + 10 * r],
+    [u + 0.02 * k, d + 3.3 * r],
+    ...(approach ? [[u + 0.06 * k, d + 10 * r] as const] : []),
   ];
 }
 
 /** The belt: about two fifths of the way from Mars to Jupiter. */
 export const BELT_S = tourDistance('mars') + 0.4 * (tourDistance('jupiter') - tourDistance('mars'));
 
-/** Route time at which each planet is abeam (the pass). */
 /**
- * Mars comes sooner after the Moon (Raju, 2026-12-08: the cruise between them "still looks blank";
- * the comets drawn there read as a light beam and were removed).
+ * Route time at which each planet is abeam (the pass). The legs carry craft stops (craft.ts; Raju,
+ * 2026-12-08: the legs Earth → Moon → Mars "still look blank"), so the passes come later in route
+ * time; SC07's cruise is longer in scroll to match (outboundTime.ts SECTION).
  */
-export const SC07_PASS = { moon: 0.2, mars: 0.42 } as const;
+export const SC07_PASS = { moon: 0.36, mars: 0.577 } as const;
+
+/** The craft the ship passes on SC07's legs (craft.ts), each with its slow-down. */
+export const SC07_STOPS: readonly CraftStop[] = CRAFT_STOPS(
+  tourDistance('moon'),
+  tourRadius('moon'),
+  tourDistance('mars'),
+  tourRadius('mars'),
+);
 
 /**
  * SC07's route time u (outboundTime.ts storyU) → the ship's tour distance. Anchors: just off Earth;
- * the Moon abeam; Mars abeam; the belt (u 0.7, where the chapter's own belt begins); a little past
- * it at the end. Interpolated in log distance with a monotone cubic, so the ship covers far ground
- * quickly between planets and slows as one comes alongside, never stopping or going back.
+ * a stop beside each craft; the Moon abeam; Mars abeam; the belt (u 0.7, where the chapter's own
+ * belt begins). Interpolated in log distance with a monotone cubic, so the ship covers far ground
+ * quickly between stops and slows as a planet or a craft comes alongside, never stopping or going
+ * back.
  */
 export const SC07_ANCHORS: ReadonlyArray<readonly [number, number]> = (() => {
   const moon = tourDistance('moon');
   const mars = tourDistance('mars');
-  return [
+  const anchors: Array<readonly [number, number]> = [
     [0, 260],
-    ...pass(SC07_PASS.moon, moon, tourRadius('moon')),
-    ...pass(SC07_PASS.mars, mars, tourRadius('mars')),
+    ...SC07_STOPS.flatMap(stall),
+    ...pass(SC07_PASS.moon, moon, tourRadius('moon'), 0.6, false),
+    ...pass(SC07_PASS.mars, mars, tourRadius('mars'), 0.6, false),
     [0.7, BELT_S],
     [1, BELT_S + 2600],
   ];
+  return anchors.sort((p, q) => p[0] - q[0]);
 })();
 
 /** Monotone cubic (Fritsch–Carlson) through (x, y) anchors, sorted by x; clamps outside. */
@@ -238,16 +258,18 @@ export function sc09Pose(t: number): { s: number; y: number } {
   };
 }
 
-// ── sc09b-outer: Uranus, Neptune, Pluto ──────────────────────────────────────────────────────
+// ── sc09b-outer: Neptune ─────────────────────────────────────────────────────────────────────
 
-/** Time at which each outer planet is abeam. */
-export const OUTER_PASS = { uranus: 0.24, neptune: 0.56, pluto: 0.84 } as const;
+/**
+ * Time at which Neptune is abeam. Only Neptune is shown after Saturn (Raju, 2026-12-08: the last
+ * planets "feel more empty and blank"; Uranus and Pluto removed, the chapter shortened), so the
+ * ship crosses Uranus's orbit on the way without stopping.
+ */
+export const OUTER_PASS = { neptune: 0.5 } as const;
 const OUTER_ANCHORS: ReadonlyArray<readonly [number, number]> = [
   [0, SA + 1.5 * SR],
-  ...pass(OUTER_PASS.uranus, tourDistance('uranus'), tourRadius('uranus')),
   ...pass(OUTER_PASS.neptune, tourDistance('neptune'), tourRadius('neptune')),
-  ...pass(OUTER_PASS.pluto, tourDistance('pluto'), tourRadius('pluto')),
-  [1, tourDistance('pluto') + 60 * tourRadius('pluto')],
+  [1, tourDistance('neptune') + 30 * tourRadius('neptune')],
 ].map(([u, d]) => [u, Math.log(d)] as const);
 /** The outer planets: the ship's tour distance, and its height (it comes down from SC09's climb). */
 export function outerPose(t: number): { s: number; y: number } {

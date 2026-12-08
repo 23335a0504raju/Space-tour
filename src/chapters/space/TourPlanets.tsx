@@ -21,7 +21,7 @@ import { TOUR, tourDistance } from './scale.ts';
 
 export type TourBody = TourPlanet | 'earth';
 
-const EARTH_TEX = {
+export const EARTH_TEX = {
   day: '/assets/textures/earth_day_2k.ktx2',
   dayHi: '/assets/textures/earth_day_4k.ktx2',
   night: '/assets/textures/earth_night_2k.ktx2',
@@ -57,7 +57,7 @@ const POINT_COLOR: Record<TourBody, readonly [number, number, number]> = {
  */
 const MIN_ANGLE = 0.0012;
 
-function earthObject(day: THREE.Texture, night: THREE.Texture, low: boolean): PlanetObject {
+export function earthObject(day: THREE.Texture, night: THREE.Texture, low: boolean): PlanetObject {
   for (const t of [day, night]) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;

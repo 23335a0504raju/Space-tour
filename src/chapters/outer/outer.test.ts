@@ -7,25 +7,18 @@ import { HOLE_FROM, outerShot, shipZ } from './outer.ts';
 const deg = (r: number) => (r * 180) / Math.PI;
 
 describe('the outer planets', () => {
-  it('passes Uranus, Neptune and Pluto in order, each huge beside the ship on the starboard side', () => {
-    expect(OUTER_PASS.uranus).toBeLessThan(OUTER_PASS.neptune);
-    expect(OUTER_PASS.neptune).toBeLessThan(OUTER_PASS.pluto);
-    for (const [body, t] of Object.entries(OUTER_PASS) as Array<
-      ['uranus' | 'neptune' | 'pluto', number]
-    >) {
-      const { s, y } = outerPose(t);
-      const v = bodyFromShip(body, s, new THREE.Vector3(), 0, y);
-      expect(v.x).toBeGreaterThan(0);
-      const a = deg(angularRadius(body, s));
-      expect(a).toBeGreaterThan(25);
-      expect(a).toBeLessThan(40);
-    }
+  it('passes Neptune huge beside the ship on the starboard side', () => {
+    const { s, y } = outerPose(OUTER_PASS.neptune);
+    const v = bodyFromShip('neptune', s, new THREE.Vector3(), 0, y);
+    expect(v.x).toBeGreaterThan(0);
+    const a = deg(angularRadius('neptune', s));
+    expect(a).toBeGreaterThan(25);
+    expect(a).toBeLessThan(40);
   });
 
-  it('only one is big at a time', () => {
-    expect(deg(angularRadius('neptune', outerPose(OUTER_PASS.uranus).s))).toBeLessThan(1);
-    expect(deg(angularRadius('uranus', outerPose(OUTER_PASS.neptune).s))).toBeLessThan(2);
-    expect(deg(angularRadius('neptune', outerPose(OUTER_PASS.pluto).s))).toBeLessThan(2);
+  it('Neptune is small at the start and gone behind by the time the hole shows', () => {
+    expect(deg(angularRadius('neptune', outerPose(0.1).s))).toBeLessThan(2);
+    expect(deg(angularRadius('neptune', outerPose(HOLE_FROM).s))).toBeLessThan(3);
   });
 
   it('the ship only moves forward and comes back down to the flight line', () => {
@@ -37,7 +30,7 @@ describe('the outer planets', () => {
     }
     expect(outerPose(0.2).y).toBeCloseTo(0, 6);
     expect(shipZ(1)).toBeLessThan(shipZ(0));
-    expect(HOLE_FROM).toBeGreaterThan(OUTER_PASS.pluto);
+    expect(HOLE_FROM).toBeGreaterThan(OUTER_PASS.neptune);
   });
 
   it('the camera is a pure function of t', () => {

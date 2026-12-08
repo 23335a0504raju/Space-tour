@@ -7,8 +7,8 @@ import { GATE } from '../crossing/crossing.ts';
 
 /**
  * sc09b-outer · The Outer Planets (docs/REALISM_PLAN.md step 4c; pure, unit-tested). Between Saturn
- * and the black hole: Uranus, Neptune and Pluto each pass huge beside the ship on the starboard side,
- * one at a time (space/tour.ts outerPose). It opens on the very picture SC09 ends with and ends on
+ * and the black hole: Neptune passes huge beside the ship on the starboard side (space/tour.ts
+ * outerPose; Uranus and Pluto were removed, Raju 2026-12-08). It opens on the very picture SC09 ends with and ends on
  * the one SC10 opens with: behind the ship, the black hole a small ring ahead (handoff.ts).
  */
 
@@ -18,7 +18,7 @@ export const shipZ = (t: number) => -Math.min(1, Math.max(0, t)) * TRAVEL;
 
 /** SC10's black hole, carried into this frame: GATE.z ahead of where the ship ends. */
 export const HOLE_AHEAD: readonly [number, number, number] = [0, 0, shipZ(1) + GATE.z];
-/** The hole is drawn only for the last stretch, after Pluto has gone behind (out of shot before). */
+/** The hole is drawn only for the last stretch, after Neptune has gone behind (out of shot before). */
 export const HOLE_FROM = 0.9;
 
 type Pose = Pick<ShotKey, 'position' | 'target' | 'fov'>;
@@ -44,9 +44,7 @@ function passKeys(t: number, above: boolean): ShotKey[] {
 const keys: ShotKey[] = [
   // SC09's last picture (handoff.ts)
   { t: 0, ...CHASE_09_10 },
-  ...passKeys(OUTER_PASS.uranus, false),
   ...passKeys(OUTER_PASS.neptune, true),
-  ...passKeys(OUTER_PASS.pluto, false).slice(0, 3),
   { t: 0.93, position: [-16, 6, 44], target: [10, 0, -90], fov: 54 },
   // SC10's first picture: the black hole ahead
   { t: 1, ...CHASE_09_10 },

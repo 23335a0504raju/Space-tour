@@ -1,4 +1,4 @@
-import { BEACONS_STOP, OUTPOST_STOPS, SC07_DWELL } from './outbound/outboundTime.ts';
+import { BEACONS_STOP, OUTPOST_STOPS, SC07_DWELL, SC07_SCREENS } from './outbound/outboundTime.ts';
 import type { ChapterMeta } from './types.ts';
 
 /**
@@ -65,10 +65,11 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Outbound',
     act: 'transit',
     artStyle: 'realistic',
-    // the cruise past the Moon and Mars (about 3 screens: each passes huge beside the ship, one at a
-    // time), the five survey outposts in the belt (the Spotmies sites), the other projects
-    // (each flight between outposts keeps about 0.57 screens of scroll)
-    screens: 7,
+    // the cruise past the craft, the Moon and Mars (5.65 screens: the ship slows beside each craft,
+    // the first five carrying the Spotmies sites; each planet passes huge beside the ship, one at a
+    // time), a short crawl through the belt, the other projects. outboundTime.ts SECTION is laid
+    // out on this length.
+    screens: SC07_SCREENS,
     restPoints: [...OUTPOST_STOPS, BEACONS_STOP],
     dwell: SC07_DWELL,
     briefAnchor: 'projects',
@@ -101,8 +102,8 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'The Outer Planets',
     act: 'transit',
     artStyle: 'realistic',
-    // Uranus, Neptune and Pluto, each passing beside the ship (REALISM_PLAN step 4c); no card
-    screens: 4.2,
+    // Neptune passing beside the ship (REALISM_PLAN step 4c; Uranus and Pluto removed); no card
+    screens: 1.8,
     restPoints: [],
   },
   {

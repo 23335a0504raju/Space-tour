@@ -38,7 +38,8 @@ describe('buildTrack', () => {
     // (and the belt's six survey outposts, for the Spotmies sites: 2026-12-08)
     // (and the tour's long passes of the Moon and Mars: 31.35, REALISM_PLAN step 4a)
     // (and the outer planets, Uranus, Neptune and Pluto: 35.55, step 4c)
-    expect(track.totalScreens).toBeLessThan(37);
+    // (and the ship slowing beside the craft on SC07's legs: 38.05, 2026-12-08)
+    expect(track.totalScreens).toBeLessThan(39);
   });
 
   it('portrait tracks are shorter but keep the same proportions', () => {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import gsap from 'gsap';
+import type { CardExit } from './pacing.ts';
 import {
   admitWheel,
   chargeBurst,
@@ -18,12 +19,14 @@ import {
  * native: we only follow them (when the page moves by itself, the target re-syncs to it). Runs on
  * the GSAP ticker, the one clock. Disabled for reduced motion, where the journey is a photo story.
  * `rests()` gives the cards' rest points in page px (ascending): the wheel stops on each until
- * `cardShown()` says the card there has fully appeared (pacing.ts).
+ * `cardShown()` says the card there has fully appeared (pacing.ts); `leave` where each card has
+ * gone, so one gesture moves on from it.
  */
 export function usePacedWheel(
   enabled: boolean,
   rests: () => readonly number[],
   cardShown: () => boolean,
+  leave?: CardExit,
 ): void {
   useEffect(() => {
     if (!enabled) return;
@@ -46,8 +49,19 @@ export function usePacedWheel(
       const from = target;
       target = Math.min(max(), Math.max(0, target + wheelStep(e.deltaY, e.deltaMode, vh)));
       const r = rests();
-      target = detent(stop, r, from, target, performance.now(), burst.stream, cardShown(), vh);
-      // a stop (or the glide to one) is reached whole; any other target stays near the page
+      target = detent(
+        stop,
+        r,
+        from,
+        target,
+        performance.now(),
+        burst.stream,
+        cardShown(),
+        vh,
+        leave,
+      );
+      // a stop (or the glide to one) is reached whole; any other target stays near the page (a card's
+      // exit, 0.2-0.4 screens away, is well inside the lead)
       if (!r.includes(target)) target = clampLead(window.scrollY, target, vh);
     };
     const tick = () => {
@@ -61,7 +75,7 @@ export function usePacedWheel(
       // scrolls made while the card came in carry the page on once it is shown
       if (stop.pending !== 0 && !stop.open) {
         const r = rests();
-        const queued = releaseQueued(stop, r, cardShown(), vh);
+        const queued = releaseQueued(stop, r, cardShown(), vh, leave);
         if (queued !== null)
           target = r.includes(queued) ? queued : clampLead(window.scrollY, queued, vh);
       }
@@ -77,5 +91,5 @@ export function usePacedWheel(
       window.removeEventListener('wheel', onWheel);
       gsap.ticker.remove(tick);
     };
-  }, [enabled, rests, cardShown]);
+  }, [enabled, rests, cardShown, leave]);
 }

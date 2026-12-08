@@ -46,6 +46,15 @@ export const JOURNEY_ASSETS: readonly string[] = [
   '/assets/models/nasa_juno.glb',
   '/assets/models/nasa_landsat8.glb',
   '/assets/models/nasa_voyager.glb',
+  // the craft on SC07's legs, in the order the ship meets them
+  '/assets/models/nasa_iss.glb',
+  '/assets/models/nasa_hubble.glb',
+  '/assets/models/nasa_goes.glb',
+  '/assets/models/nasa_tdrs.glb',
+  '/assets/models/nasa_lunar_module.glb',
+  '/assets/models/nasa_lro.glb',
+  '/assets/models/nasa_odyssey.glb',
+  '/assets/models/nasa_mro.glb',
   // SC11 anime worlds
   '/assets/models/anime_village.glb',
   '/assets/models/anime_sage.glb',

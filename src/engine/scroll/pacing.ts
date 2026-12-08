@@ -99,9 +99,25 @@ export function follow(current: number, target: number, ratio: number): number {
  *   for `continuousMs`.
  * Leaving a card for one less than `glide` screens away, one gesture glides all the way to it (the
  * belt's outposts sit half a screen apart: two flicks each felt slow).
+ * Leaving any card, one gesture carries the page at least to where that card has gone (`leave`,
+ * the edge of its readable band): one notch used to move ~0.1 screen, slowed further in the dwell
+ * band, and the card hung on for 2-3 notches (Raju, 2026-12-08: "sticky, takes 3 scrolls to move").
+ * Never past the next card.
  * Keyboard, scrollbar, touch and jumps are native and unaffected. Distances are px.
  */
 export const DETENT = { tolerance: 3, continuousMs: 900, glide: 0.65 } as const;
+
+/**
+ * Where the card at a rest point has gone, scrolling away from it in direction `dir` (page px);
+ * the rest itself when there is no card to leave behind.
+ */
+export type CardExit = (rest: number, dir: 1 | -1) => number;
+
+/** The target `to` pushed at least past the card at `held` (toward `to`). */
+function pastCard(held: number, to: number, leave?: CardExit): number {
+  if (!leave || to === held) return to;
+  return to > held ? Math.max(to, leave(held, 1)) : Math.min(to, leave(held, -1));
+}
 
 export interface Detent {
   /** The rest point the page is resting on, if any. */
@@ -198,6 +214,7 @@ export function detent(
   stream: number,
   ready: boolean,
   viewportH = 0,
+  leave?: CardExit,
 ): number {
   if (target === from) return target;
   const held = restNear(rests, from);
@@ -212,7 +229,7 @@ export function detent(
     }
     d.open = true;
     d.pending = 0;
-    return toNextStop(rests, held, target, DETENT.glide * viewportH);
+    return toNextStop(rests, held, pastCard(held, target, leave), DETENT.glide * viewportH);
   }
   return toNextStop(rests, held ?? from, target);
 }
@@ -226,10 +243,16 @@ export function releaseQueued(
   rests: readonly number[],
   ready: boolean,
   viewportH = 0,
+  leave?: CardExit,
 ): number | null {
   if (d.at === null || d.open || d.pending === 0 || !ready) return null;
   d.open = true;
-  const to = toNextStop(rests, d.at, d.at + d.pending, DETENT.glide * viewportH);
+  const to = toNextStop(
+    rests,
+    d.at,
+    pastCard(d.at, d.at + d.pending, leave),
+    DETENT.glide * viewportH,
+  );
   d.pending = 0;
   return to;
 }

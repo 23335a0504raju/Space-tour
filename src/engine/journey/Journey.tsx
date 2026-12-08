@@ -488,7 +488,35 @@ function JourneyCanvas() {
     for (const entry of links.overlays.values()) if (entry.entering) return false;
     return true;
   }, [links]);
-  usePacedWheel(!prefersReducedMotion() && entered, restPixels, cardShown);
+  // where each card has gone on either side of its rest point (journey progress): the edge of its
+  // readable band (restOpacity under 0.5), so one wheel gesture moves on from a card
+  const cardExits = useMemo(
+    () =>
+      overlayDefs.map((d) => {
+        const half = d.band ?? 0.12;
+        const edge = half - Math.min(0.08, half * 0.4) / 2;
+        return {
+          at: progressFor(track, d.chapterId, d.rest),
+          before: progressFor(track, d.chapterId, d.rest - edge),
+          after: d.holdToEnd ? null : progressFor(track, d.chapterId, d.rest + edge),
+        };
+      }),
+    [track],
+  );
+  const leaveCard = useCallback(
+    (rest: number, dir: 1 | -1) => {
+      for (const c of cardExits) {
+        if (Math.abs(master.scrollFor(c.at) - rest) > 3) continue;
+        const to = dir > 0 ? c.after : c.before;
+        // a little beyond, so the easing glide crosses the edge while still moving (aimed exactly
+        // at it, the ease's slow tail left the card on screen for another notch)
+        return to === null ? rest : master.scrollFor(to) + dir * 0.06 * window.innerHeight;
+      }
+      return rest;
+    },
+    [cardExits, master],
+  );
+  usePacedWheel(!prefersReducedMotion() && entered, restPixels, cardShown, leaveCard);
   useAutopilot(!prefersReducedMotion() && entered, restPixels, cardShown);
 
   const composerRef = useRef<EffectComposerImpl>(null);
