@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { NasaCraft } from '../nasa/NasaModel.tsx';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
-import { createOrbitGeometry, createOrbitMaterial } from '../../shaders/orbitLine.ts';
+import { createOrbitGeometry, createOrbitMaterial, orbitMatrix } from '../../shaders/orbitLine.ts';
 import { ORBIT, craftFromShip } from './craft.ts';
 import type { Craft, CraftStop } from './craft.ts';
 import { bodyFromShip } from './tour.ts';
@@ -24,39 +24,6 @@ const BEHIND = 400;
 const shipAt = new THREE.Vector3();
 const rel = new THREE.Vector3();
 const host = new THREE.Vector3();
-const u = new THREE.Vector3();
-const v = new THREE.Vector3();
-const w = new THREE.Vector3();
-const ref = new THREE.Vector3();
-
-/**
- * The orbit ring's matrix: centre on the host, x axis through the craft (radius the distance
- * between them), the plane tilted by the inclination about that axis.
- */
-function orbitMatrix(
-  centre: THREE.Vector3,
-  craft: THREE.Vector3,
-  tiltDeg: number,
-  out: THREE.Matrix4,
-) {
-  u.subVectors(craft, centre);
-  const r = u.length();
-  u.divideScalar(r);
-  // a reference axis well away from u
-  const ax = Math.abs(u.x);
-  const ay = Math.abs(u.y);
-  const az = Math.abs(u.z);
-  if (ax <= ay && ax <= az) ref.set(1, 0, 0);
-  else if (ay <= az) ref.set(0, 1, 0);
-  else ref.set(0, 0, 1);
-  w.crossVectors(u, ref).normalize();
-  const t = THREE.MathUtils.degToRad(tiltDeg);
-  v.crossVectors(u, w);
-  w.multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)).normalize();
-  v.crossVectors(w, u);
-  out.makeBasis(u.multiplyScalar(r), v.multiplyScalar(r), w.multiplyScalar(r)).setPosition(centre);
-}
-
 function CraftBody({
   craft,
   ship,

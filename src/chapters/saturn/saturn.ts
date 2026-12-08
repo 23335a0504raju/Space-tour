@@ -41,8 +41,8 @@ const keys: ShotKey[] = [
   { t: 0.3, position: [-16, 10, 70], target: [135, -69, -261], fov: 40 },
   { t: 0.55, position: [16, 26, 62], target: [130, -200, -200], fov: 48 },
   // rest: rings open below-right; the aim sits left of the planet so it lands on the right half
-  { t: 0.75, position: [24, 30, 60], target: [99, -201, -225], fov: 58 },
-  { t: 1, position: [26, 31, 58], target: [100, -195, -235], fov: 58 },
+  { t: 0.75, position: [24, 30, 60], target: [62, -222, -225], fov: 68 },
+  { t: 1, position: [26, 31, 58], target: [66, -216, -235], fov: 68 },
 ];
 
 /**

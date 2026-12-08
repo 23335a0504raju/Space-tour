@@ -65,7 +65,7 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Outbound',
     act: 'transit',
     artStyle: 'realistic',
-    // the cruise past the craft, the Moon and Mars (5.65 screens: the ship slows beside each craft,
+    // the cruise past the craft, the Moon and Mars (5.2 screens: the ship slows beside each craft,
     // the first five carrying the Spotmies sites; each planet passes huge beside the ship, one at a
     // time), a short crawl through the belt, the other projects. outboundTime.ts SECTION is laid
     // out on this length.
@@ -80,7 +80,7 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Project Installations',
     act: 'transit',
     artStyle: 'realistic',
-    screens: 3,
+    screens: 2.6, // was 3 (Raju, 2026-12-09: the flights between planets a little shorter)
     restPoints: [0.25, 0.5, 0.75],
     navLabel: 'Projects',
     briefAnchor: 'projects',
@@ -91,7 +91,7 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Stack Rings',
     act: 'transit',
     artStyle: 'realistic',
-    screens: 1.4,
+    screens: 1.2, // was 1.4 (2026-12-09)
     restPoints: [0.75],
     navLabel: 'Stack',
     briefAnchor: 'stack',
@@ -103,7 +103,7 @@ export const chapters: readonly ChapterMeta[] = [
     act: 'transit',
     artStyle: 'realistic',
     // Neptune passing beside the ship (REALISM_PLAN step 4c; Uranus and Pluto removed); no card
-    screens: 1.8,
+    screens: 1.3, // was 1.8 (2026-12-09)
     restPoints: [],
   },
   {

@@ -1012,6 +1012,16 @@
 }
 
 /* ── Survey outposts (SC07): the showcase card beside each site's hologram ─────────────────── */
+.outpostIntro {
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgb(233 231 225 / 14%);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
 .outpostDid {
   font-size: 0.875rem;
   color: rgb(233 231 225 / 86%);

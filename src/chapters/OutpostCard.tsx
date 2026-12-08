@@ -3,7 +3,7 @@ import { FactText, shouldShow } from '../ui/FactText.tsx';
 import { OUTPOST_SITES } from './outbound/outposts.ts';
 import styles from './overlays.module.css';
 
-/** A job's projects that have an outpost in the belt and may be shown, in outpost order. */
+/** A job's projects that have a site hologram on SC07 and may be shown, in site order. */
 export function outpostProjects(job: Experience): readonly WorkProject[] {
   return OUTPOST_SITES.flatMap((site) => {
     const p = job.projects.find((x) => x.id === site);
@@ -21,7 +21,7 @@ export function outpostProjects(job: Experience): readonly WorkProject[] {
 const host = (url: string) => new URL(url).host.replace(/^www\./, '');
 
 /**
- * The log card beside one survey outpost (SC07): which site the hologram shows, what it is, what
+ * The card beside one Spotmies site's hologram (SC07, beside its craft): which site the hologram shows, what it is, what
  * was done on it, and the way there. Every word comes from src/content/experience.ts.
  */
 export function OutpostCard({
@@ -39,8 +39,16 @@ export function OutpostCard({
   const did = shouldShow(project.contribution) ? project.contribution.value : [];
   return (
     <>
+      {index === 0 && (
+        // the first site says what the five are (Raju, 2026-12-09: "mention properly that they are
+        // projects worked on at Spotmies")
+        <p className={styles.outpostIntro}>
+          Projects I worked on at <FactText fact={job.organisation} />
+        </p>
+      )}
       <p className={styles.kicker}>
-        Outpost {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+        <FactText fact={job.organisation} /> · Project {String(index + 1).padStart(2, '0')} /{' '}
+        {String(total).padStart(2, '0')}
       </p>
       <h3 className={styles.showTitle}>
         <FactText fact={project.name} />

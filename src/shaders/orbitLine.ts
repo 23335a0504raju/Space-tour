@@ -62,3 +62,39 @@ export function createOrbitMaterial(color = '#a9c6ee'): THREE.ShaderMaterial {
     depthWrite: false,
   });
 }
+
+const u = new THREE.Vector3();
+const v = new THREE.Vector3();
+const w = new THREE.Vector3();
+const ref = new THREE.Vector3();
+
+/**
+ * The orbit ring's matrix: centre on the host, x axis through the craft (radius the distance
+ * between them), the plane tilted by the inclination about that axis. The ring's +y at the craft
+ * is the direction of motion.
+ */
+export function orbitMatrix(
+  centre: THREE.Vector3,
+  craft: THREE.Vector3,
+  tiltDeg: number,
+  out: THREE.Matrix4,
+): THREE.Matrix4 {
+  u.subVectors(craft, centre);
+  const r = u.length();
+  u.divideScalar(r);
+  // a reference axis well away from u
+  const ax = Math.abs(u.x);
+  const ay = Math.abs(u.y);
+  const az = Math.abs(u.z);
+  if (ax <= ay && ax <= az) ref.set(1, 0, 0);
+  else if (ay <= az) ref.set(0, 1, 0);
+  else ref.set(0, 0, 1);
+  w.crossVectors(u, ref).normalize();
+  const t = THREE.MathUtils.degToRad(tiltDeg);
+  v.crossVectors(u, w);
+  w.multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)).normalize();
+  v.crossVectors(w, u);
+  return out
+    .makeBasis(u.multiplyScalar(r), v.multiplyScalar(r), w.multiplyScalar(r))
+    .setPosition(centre);
+}

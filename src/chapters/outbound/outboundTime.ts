@@ -8,19 +8,22 @@ import { STOP_U } from '../space/craft.ts';
  * the chase camera of the cruise are unchanged.
  */
 /**
- * SC07 is 7.85 screens (registry.ts). The cruise has the first 5.65 (the ship slows beside each
- * craft, space/craft.ts); the belt 1.22 (Raju, 2026-12-08: the sites moved from the belt's
- * asteroids to the craft, so it is a fly-through now, not a tour); the run out 0.98.
+ * SC07 is 6.75 screens (registry.ts). The cruise has the first 5.2 (the ship slows beside each
+ * craft, space/craft.ts); the belt 0.85 (the sites moved from the belt's asteroids to the craft,
+ * so it is a fly-through now, not a tour); the run out 0.7. Raju, 2026-12-09: the flights from
+ * planet to planet still took a little too long.
  */
-export const SC07_SCREENS = 7.85;
+const CRUISE = 5.2;
+const BELT_SCREENS = 0.85;
+export const SC07_SCREENS = 6.75;
 export const SECTION = {
-  from: 5.65 / SC07_SCREENS,
-  to: (5.65 + 1.22) / SC07_SCREENS,
+  from: CRUISE / SC07_SCREENS,
+  to: (CRUISE + BELT_SCREENS) / SC07_SCREENS,
 } as const;
 /** The craft stops that carry a site (the first five: ISS to LRO). */
 export const SITE_STOP_U: readonly number[] = STOP_U.slice(0, 5);
 /** The personal projects' card, once out of the belt. */
-export const BEACONS_STOP = Math.round((SECTION.to + 0.49 / SC07_SCREENS) * 1000) / 1000;
+export const BEACONS_STOP = Math.round((SECTION.to + 0.36 / SC07_SCREENS) * 1000) / 1000;
 /**
  * Short holds, so most of each stop's scroll is the flight on (Raju, 2026-12-08: with 0.07 holds
  * the move between two outposts fitted in one wheel notch and jumped). 0.28 screens wide, kept in

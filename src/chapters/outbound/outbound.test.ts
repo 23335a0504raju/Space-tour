@@ -37,11 +37,12 @@ describe('SC07 outbound maths', () => {
   it('camera is path independent and always looks ahead of the ship', () => {
     const a = createShotState();
     const b = createShotState();
-    outboundShot(0.4, a);
+    // t 0.51: the cruise between the Moon and Mars (route time about 0.466), behind the ship
+    outboundShot(0.51, a);
     outboundShot(0.9, b);
-    outboundShot(0.4, b);
+    outboundShot(0.51, b);
     expect(b.position.toArray()).toEqual(a.position.toArray());
-    expect(a.target.z).toBeLessThan(shipZ(0.4));
+    expect(a.target.z).toBeLessThan(shipZ(0.51));
   });
 
   it('the time map runs 0 → 1 without going back, and crawls through the belt', () => {
@@ -53,10 +54,11 @@ describe('SC07 outbound maths', () => {
       expect(u).toBeGreaterThanOrEqual(last);
       last = u;
     }
-    // the ship slows through the belt (a short fly-through since the sites moved to the craft)
+    // the belt is a short fly-through at about the cruise's pace per screen (2026-12-09: shorter
+    // flights), never a rush
     const cruise = storyU(0.2) - storyU(0.1);
     const belt = storyU(SECTION.from + 0.1) - storyU(SECTION.from);
-    expect(belt).toBeLessThan(cruise);
+    expect(belt).toBeLessThan(cruise * 1.2);
     // chapterT is storyU's inverse
     for (const u of [0.05, 0.3, 0.71, 0.95]) expect(storyU(chapterT(u))).toBeCloseTo(u, 6);
   });
