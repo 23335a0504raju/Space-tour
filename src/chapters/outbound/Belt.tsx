@@ -20,13 +20,32 @@ interface Rock {
 // brown read as mud); the hard key light and the crater shading carry the form
 const BASE = ['#8a8782', '#76736e', '#9a9690', '#6b6864', '#827d75'] as const;
 const HERO_COUNT = 9;
+const NO_CLEARING: readonly Clearing[] = [];
 const MID_COUNT = 36;
+
+/** A capsule kept free of rocks (segment a–b, radius r), in the belt's own frame. */
+export interface Clearing {
+  readonly a: readonly [number, number, number];
+  readonly b: readonly [number, number, number];
+  readonly r: number;
+}
+
+function inside(c: Clearing, x: number, y: number, z: number, pad: number): boolean {
+  const [ax, ay, az] = c.a;
+  const dx = c.b[0] - ax;
+  const dy = c.b[1] - ay;
+  const dz = c.b[2] - az;
+  const len = dx * dx + dy * dy + dz * dz || 1;
+  const k = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / len));
+  return Math.hypot(x - ax - k * dx, y - ay - k * dy, z - az - k * dz) < c.r + pad;
+}
 
 export function makeRocks(
   count: number,
   spread: readonly [number, number, number],
   seed: number,
   corridor: number,
+  clear: readonly Clearing[] = [],
 ): Rock[] {
   const rand = seeded(seed);
   const clusters = Array.from({ length: 7 }, () => ({
@@ -59,6 +78,7 @@ export function makeRocks(
     const size = 0.3 + 4.2 * rand() ** 5;
     // keep the flight line (x = 0, y = 0) clear, more for big rocks
     if (Math.hypot(x, y) < corridor + size * 1.2) continue;
+    if (clear.some((c) => inside(c, x, y, z, size))) continue;
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       q.setFromEuler(e.set(rand() * 6.3, rand() * 6.3, rand() * 6.3)),
@@ -173,12 +193,15 @@ export function Belt({
   spread,
   seed = 9,
   low = false,
+  clear = NO_CLEARING,
 }: {
   readonly count: number;
   readonly spread: readonly [number, number, number];
   readonly seed?: number;
   /** Low tier: fewer detailed rocks (triangle budget 200k). */
   readonly low?: boolean;
+  /** Space kept free of rocks (the outposts and the camera's view of them). */
+  readonly clear?: readonly Clearing[];
 }) {
   const lo = useUnitGeometry('bennuLo', { roughen: 0.3, seed: 3 });
   const midA = useUnitGeometry('bennuMid', { roughen: 0.1, craters: 30, seed: 5 });
@@ -190,7 +213,7 @@ export function Belt({
   const material = useMemo(() => createRockMaterial(low), [low]);
   useDisposeOnUnmount(material);
   const { field, mids, groups } = useMemo(() => {
-    const all = makeRocks(count, spread, seed, 7);
+    const all = makeRocks(count, spread, seed, 7, clear);
     const sorted = [...all].sort((a, b) => b.size - a.size);
     const hero = sorted.slice(0, low ? 4 : HERO_COUNT);
     const mid = sorted.slice(low ? 4 : HERO_COUNT, (low ? 4 : HERO_COUNT) + (low ? 12 : MID_COUNT));
@@ -200,7 +223,7 @@ export function Belt({
       mids: [0, 1].map((k) => mid.filter((_, i) => i % 2 === k)),
       groups: [0, 1, 2].map((k) => hero.filter((_, i) => i % 3 === k)),
     };
-  }, [count, spread, seed, low]);
+  }, [count, spread, seed, low, clear]);
   const heroGeos = [heroA, heroB, heroC];
   return (
     <group>

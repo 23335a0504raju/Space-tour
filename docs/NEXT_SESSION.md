@@ -160,12 +160,14 @@
 - Draw calls in SC04: 116-121 at the cards; 151 Balanced / 104 Low as he steps out of the lift (budget 150, plan 70).
 - Checks: verify 164/164, build OK, Playwright 28 passed, 2 skipped.
 
-## Done (2026-12-08, the six Spotmies sites; not committed yet)
+## Done (2026-12-08, the Spotmies survey outposts in the belt)
 
-- SC07 now has two stops. 0.76: "Developed at Spotmies LLP", six cards (screenshot, one line, link), each standing on an asteroid (`outbound/FleetRocks.tsx` places them under `WorkFleet.tsx`'s cards from the shot, so any window shape lines up). 0.93: the personal "More projects". SC07 is 2.4 screens (total 26.75).
-- Content: `src/content/experience.ts`. Descriptions come from each site's own words; "Worked on and developed it" is all Raju has said about MutinyX, Chamillion, Referral Bazaar and ScaleUp Stories.
-- The SC04 work card gives Sports Paramount and Cloud their own entries and names the other five in one line. The Mission Brief shows all of them with pictures and links.
-- Open: Raju to say what he built on each of the four, and the stack used; confirm the sites may be shown with these screenshots.
+- Raju rejected the first version (a grid of six cards on squashed rocks): "worst", "like my projects showcase at another planet, but different and creative".
+- Now: in the belt the ship slows to a crawl (`outbound/outboundTime.ts` maps chapter time to the old route) and the camera visits six survey outposts (`outposts.ts`, `Outposts.tsx`): an asteroid with a projector mast and beacon, throwing the site's home page up as a hologram (`shaders/outpostScreen.ts`, atlas `outposts.ktx2`). The card (`OutpostCard.tsx`) sits on the other half of the frame. SC07 is 4.2 screens with seven rest points and a narrow per-chapter dwell (`ChapterMeta.dwell`). Belt rocks are kept out of each outpost and its line of sight.
+- Content: `src/content/experience.ts`. Descriptions are the sites' own words; "Worked on and developed it" is all Raju has said about MutinyX, Chamillion, Referral Bazaar and ScaleUp Stories.
+- Smoothness (Raju: "no smooth transition"): holds narrowed to 0.04 and SC07 lengthened to 5.4 screens, so each flight between outposts gets ~0.3 screens of scroll; between holds the camera rises and looks down the belt toward the next outpost.
+- Launch pad (Raju: "change the structure"): the downloaded hangar (A037) is gone; `ascent/LaunchPad.tsx` builds a plated apron, ribbed pit wall with light bands, grated floor with flame trenches and a deflector cone. Same pit size, so cradles, tower and smoke are unchanged.
+- Open: what Raju built on each of those four, and the stack; portrait layout of the outposts (mobile is parked).
 
 ## Remaining tasks, in order
 1. Review the line art (ink from depth) in SC10-SC12 with Raju.

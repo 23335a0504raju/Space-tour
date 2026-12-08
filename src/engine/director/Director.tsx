@@ -77,7 +77,7 @@ export function Director({ master, frame, links }: Props) {
     frame.index = r.index;
     frame.id = r.id;
     frame.localT = r.localT;
-    frame.t = dwell(r.localT, meta.restPoints);
+    frame.t = dwell(r.localT, meta.restPoints, meta.dwell);
     frame.style = impl.style ? impl.style(frame.t) : meta.artStyle === 'anime' ? 2 : 0;
     frame.backdrop = impl.backdrop?.(frame.t) ?? 0;
     frame.colourInk = impl.colourInk?.(frame.t) ?? frame.backdrop;

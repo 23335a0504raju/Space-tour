@@ -15,6 +15,8 @@ export interface ChapterMeta {
   readonly screens: number;
   /** Rest points as local progress values in (0, 1), where text is readable. */
   readonly restPoints: readonly number[];
+  /** Hold shape around each rest point, when the default (0.16 wide) would not fit them. */
+  readonly dwell?: { readonly width: number; readonly flatness: number };
   /** The camera and set continue from the previous chapter, so no dip-to-colour at the boundary. */
   readonly seamlessFromPrevious?: boolean;
   /** Label in the Flight Plan menu; omitted chapters are not jump targets. */

@@ -1,3 +1,4 @@
+import { BEACONS_STOP, OUTPOST_STOPS, SC07_DWELL } from './outbound/outboundTime.ts';
 import type { ChapterMeta } from './types.ts';
 
 /**
@@ -64,8 +65,10 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Outbound',
     act: 'transit',
     artStyle: 'realistic',
-    screens: 2.4, // two stops in the belt: the Spotmies sites, then the other projects
-    restPoints: [0.76, 0.93],
+    // the cruise, the six survey outposts in the belt (the Spotmies sites), the other projects
+    screens: 5.4,
+    restPoints: [...OUTPOST_STOPS, BEACONS_STOP],
+    dwell: SC07_DWELL,
     briefAnchor: 'projects',
   },
   {
