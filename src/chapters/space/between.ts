@@ -87,14 +87,15 @@ export function createPlanetPoint(color: readonly [number, number, number]): THR
     vertexShader: /* glsl */ `
       uniform float uScale;
       void main() {
-        gl_PointSize = 7.0 * uScale;
+        gl_PointSize = 4.0 * uScale;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uBright;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        float a = exp(-r * r * 7.0) + exp(-r * 2.6) * 0.18;
+        // a small, solid point (a planet), not a glowing light
+        float a = 1.0 - smoothstep(0.55, 1.0, r);
         if (a < 0.01) discard;
         gl_FragColor = vec4(uColor * a * uBright, 1.0);
         #include <colorspace_fragment>
@@ -120,8 +121,11 @@ export function createComet(): { root: THREE.Group; coma: THREE.Mesh; tail: THRE
       varying vec2 vUv;
       void main() {
         float r = length(vUv - 0.5) * 2.0;
-        float a = exp(-r * r * 12.0) * 1.6 + exp(-r * 3.0) * 0.25;
-        gl_FragColor = vec4(vec3(0.85, 0.93, 1.0) * a, 1.0);
+        // a soft, faintly green coma round a small bright nucleus (it was a hard white star)
+        float core = exp(-r * r * 40.0) * 0.9;
+        float halo = exp(-r * r * 5.0) * 0.32 * (1.0 - smoothstep(0.7, 1.0, r));
+        vec3 col = vec3(0.95, 0.97, 1.0) * core + vec3(0.62, 0.92, 0.82) * halo;
+        gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
     transparent: true,
@@ -140,11 +144,14 @@ export function createComet(): { root: THREE.Group; coma: THREE.Mesh; tail: THRE
       void main() {
         float u = vUv.x;
         float v = (vUv.y - 0.5) * 2.0;
-        // widening away from the head, fading along its length; a faint second (ion) streak
-        float w = 0.12 + 0.88 * u;
-        float dust = exp(-pow(v / w, 2.0) * 3.0) * pow(1.0 - u, 1.6);
-        float ion = exp(-pow(v / (0.05 + 0.1 * u), 2.0)) * pow(1.0 - u, 0.8) * 0.5;
-        vec3 col = vec3(0.95, 0.92, 0.85) * dust * 0.55 + vec3(0.55, 0.75, 1.0) * ion * 0.6;
+        // the dust tail: a broad, curved fan of yellow-white haze (it lags behind the comet's
+        // motion, so it bends); the ion tail: a thin, straight, blue streak (it was one hard line)
+        float bend = v + 0.55 * u * u;
+        float w = 0.05 + 0.55 * u;
+        float head = smoothstep(0.0, 0.04, u);
+        float dust = exp(-pow(bend / w, 2.0) * 2.2) * pow(1.0 - u, 1.3) * head;
+        float ion = exp(-pow(v / (0.012 + 0.035 * u), 2.0)) * pow(1.0 - u, 0.7) * head;
+        vec3 col = vec3(1.0, 0.94, 0.82) * dust * 0.32 + vec3(0.45, 0.68, 1.0) * ion * 0.38;
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -184,7 +191,7 @@ export function aimComet(
   by.crossVectors(bz, bx).normalize();
   basis.makeBasis(bx, by, bz);
   c.tail.quaternion.setFromRotationMatrix(basis);
-  c.tail.scale.set(length, length * 0.14, 1);
+  c.tail.scale.set(length, length * 0.42, 1);
   c.coma.quaternion.copy(camera.quaternion);
   c.coma.scale.setScalar(size * 2);
 }

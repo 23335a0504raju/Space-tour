@@ -31,19 +31,19 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 export const bandLevel = (i: number, t: number) => ease(clamp01((t - (0.14 + i * 0.1)) / 0.1));
 
 /**
- * Camera offsets from the ship (REALISM_PLAN step 4b): Saturn is the tour's, ahead-left and below
+ * Camera offsets from the ship (REALISM_PLAN step 4b): Saturn is the tour's, ahead-right and below
  * (space/tour.ts). The ship arrives level with the ring plane (a thin line across the planet), then
- * climbs above it so the rings open; at the rest point the camera aims left of Saturn so the planet
- * and its lit bands sit on the right of the frame, clear of the card on the left.
+ * climbs above it so the rings open; at the rest point the planet and its lit bands sit on the right
+ * of the frame, clear of the card on the left.
  */
 const keys: ShotKey[] = [
   { t: 0, ...CHASE_08_09 },
-  // edge-on, far ahead-left
-  { t: 0.3, position: [16, 10, 70], target: [-135, -69, -261], fov: 40 },
-  { t: 0.55, position: [30, 20, 58], target: [-190, -150, -170], fov: 46 },
-  // rest: rings open below-left, framed on the right
-  { t: 0.75, position: [40, 25, 45], target: [-237, -201, -69], fov: 50 },
-  { t: 1, position: [42, 26, 44], target: [-230, -190, -90], fov: 50 },
+  // edge-on, far ahead-right
+  { t: 0.3, position: [-16, 10, 70], target: [135, -69, -261], fov: 40 },
+  { t: 0.55, position: [16, 26, 62], target: [130, -200, -200], fov: 48 },
+  // rest: rings open below-right; the aim sits left of the planet so it lands on the right half
+  { t: 0.75, position: [24, 30, 60], target: [99, -201, -225], fov: 58 },
+  { t: 1, position: [26, 31, 58], target: [100, -195, -235], fov: 58 },
 ];
 
 /**

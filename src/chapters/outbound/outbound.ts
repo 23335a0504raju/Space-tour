@@ -1,6 +1,6 @@
 import { createShotState, sampleKeys } from '../../engine/camera/shots.ts';
 import type { ShotKey, ShotState } from '../../engine/camera/shots.ts';
-import { CHASE_06_07, blendShot } from '../handoff.ts';
+import { CHASE_06_07, LIGHT_07, blendShot } from '../handoff.ts';
 import { routeZ, storyU } from './outboundTime.ts';
 import { outpostShot, tourWeight } from './outposts.ts';
 
@@ -20,8 +20,8 @@ export const END_Z = shipZ(1);
  * huge beside the ship (Raju, 2026-12-08). Only the belt and Jupiter ahead stay in this frame.
  */
 export const BELT = { centre: [0, 0, -840] as const, spread: [300, 50, 230] as const } as const;
-/** Sun direction (unit-ish): from behind-right (the camera side), so each body is seen with a different phase. */
-export const SUN = [0.55, 0.35, 0.75] as const;
+/** Sun direction (unit-ish): the tour's one Sun, behind-left (handoff.ts LIGHT_07). */
+export const SUN = LIGHT_07.direction;
 
 /** Camera offsets relative to the ship (position, then look-at offset). */
 const rel: ShotKey[] = [
@@ -31,22 +31,23 @@ const rel: ShotKey[] = [
   { t: 0.045, position: [14, 6, -40], target: [0, -150, 260], fov: 50 },
   // settle into the chase camera (behind and above, looking ahead)
   { t: 0.09, position: [18, 7, 46], target: [-10, 0, -80], fov: 54 },
-  // the Moon (space/tour.ts SC07_PASS.moon = 0.2): small ahead-left, growing on a long lens...
-  { t: 0.15, position: [18, 7, 46], target: [-30, -6, -80], fov: 44 },
-  // ...beside the ship: the camera out to starboard looks across the ship at the Moon filling the port side
-  { t: 0.2, position: [75, 14, 34], target: [-80, -14, 15], fov: 54 },
+  // the Moon (space/tour.ts SC07_PASS.moon = 0.2): small ahead-right, growing on a long lens...
+  { t: 0.15, position: [-18, 7, 46], target: [30, -6, -80], fov: 44 },
+  // ...beside the ship: the camera out to port looks across the ship at the Moon filling the starboard side
+  { t: 0.2, position: [-75, 14, 34], target: [80, -14, 15], fov: 54 },
   // ...and behind: the camera ahead of the bow looks back, the ship coming on with the Moon behind it
-  { t: 0.235, position: [40, 12, -95], target: [-40, -10, 60], fov: 52 },
+  { t: 0.235, position: [-40, 12, -95], target: [40, -10, 60], fov: 52 },
   // the long cruise to Mars, behind the ship
-  { t: 0.33, position: [20, 7, 46], target: [-4, 0, -90], fov: 54 },
-  // Mars (SC07_PASS.mars = 0.5): ahead-left and a little high, growing...
-  { t: 0.45, position: [18, 4, 46], target: [-30, 6, -80], fov: 44 },
-  // ...beside the ship, seen from below-starboard across the ship...
-  { t: 0.5, position: [75, -8, 34], target: [-80, 14, 15], fov: 54 },
+  { t: 0.33, position: [-20, 7, 46], target: [4, 0, -90], fov: 54 },
+  // Mars (SC07_PASS.mars = 0.5): ahead-right and a little high, growing...
+  { t: 0.45, position: [-18, 4, 46], target: [30, 6, -80], fov: 44 },
+  // ...beside the ship, seen from below-port across the ship...
+  { t: 0.5, position: [-75, -8, 34], target: [80, 14, 15], fov: 54 },
   // ...and behind
-  { t: 0.535, position: [40, -4, -95], target: [-40, 10, 60], fov: 52 },
+  { t: 0.535, position: [-40, -4, -95], target: [40, 10, 60], fov: 52 },
   // toward the belt: behind and above the ship for parallax
-  { t: 0.64, position: [14, 6, 44], target: [-10, 0, -90], fov: 56 },
+  // (from the port side: swinging over from starboard would cut through the hull)
+  { t: 0.64, position: [-16, 6, 44], target: [10, 0, -90], fov: 56 },
   { t: 0.8, position: [10, 7, 18], target: [0, 0, -50], fov: 60 },
   { t: 1, position: [-8, 5, 14], target: [2, 0, -60], fov: 62 },
 ];

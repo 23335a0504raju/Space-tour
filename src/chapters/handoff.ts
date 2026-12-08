@@ -45,9 +45,12 @@ export interface Light {
   readonly ground: string;
   readonly ambient: number;
 }
-/** SC07's key and fill (its Sun behind-right of the camera). */
+/**
+ * SC07's key and fill: the Sun behind-left of the camera (2026-12-08: the planets pass on the
+ * starboard side, in front of the Milky Way's core, lit on the side facing the ship).
+ */
 export const LIGHT_07: Light = {
-  direction: [0.55, 0.35, 0.75],
+  direction: [-0.55, 0.35, 0.75],
   color: '#fff2e0',
   intensity: 3.4,
   sky: '#33415f',

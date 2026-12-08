@@ -206,7 +206,7 @@ export function TourPlanets({
           scaledSpace(camera.position, rel, radius, drawn, SCALED_SPACE_MAX * 0.98);
           point.position.copy(drawn);
           const pm = point.material as THREE.ShaderMaterial;
-          pm.uniforms['uBright']!.value = 0.35 + 0.65 * Math.sqrt(Math.min(1, angle / MIN_ANGLE));
+          pm.uniforms['uBright']!.value = 0.3 + 0.5 * Math.sqrt(Math.min(1, angle / MIN_ANGLE));
           pm.uniforms['uScale']!.value = Math.min(dpr, 2);
         }
       }
@@ -229,7 +229,8 @@ export function TourPlanets({
       cometFromShip(c, s, rel, side.x, side.y).add(shipAt);
       const length = c.tail * LOCAL_PER_TOUR;
       const far = rel.distanceTo(camera.position);
-      comet.root.visible = length / far > 0.01;
+      // only once it is near: its tail spans a good part of the sky (far ones showed as stray streaks)
+      comet.root.visible = length / far > 0.12;
       if (!comet.root.visible) return;
       const k2 = scaledSpace(camera.position, rel, length, drawn, SCALED_SPACE_MAX * 0.6) / length;
       aimComet(comet, drawn, camera, away, c.coma * LOCAL_PER_TOUR * 6 * k2, length * k2);

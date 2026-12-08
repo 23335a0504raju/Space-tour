@@ -56,9 +56,12 @@ const bakeFragment = /* glsl */ `
     vec3 c = textureLod(uSrc, uv, 0.0).rgb;
     c = pow(c, vec3(2.2)); // sRGB-encoded source -> linear
 
-    // the photograph is a faithful, dim exposure: lift it, keep the black sky black (a small toe
-    // removes the grey veil the lift would add), and warm the core the way long exposures show it
-    c = max(c * uExposure - 0.0015, 0.0);
+    // the photograph is a faithful, dim exposure (Raju, 2026-12-08: the cruise "still looks blank").
+    // An astrophotographer's asinh stretch: the faint band, its dust lanes and star clouds come up a
+    // lot, bright stars only a little, and the black point keeps empty sky black. Then the core is
+    // warmed the way long exposures show it.
+    c = max(c - 0.0007, 0.0);
+    c = asinh(c * 90.0) / asinh(90.0) * uExposure;
     float core = exp(-pow(acos(clamp(dot(d, uCore), -1.0, 1.0)) / 0.45, 2.0));
     c *= mix(vec3(1.0), vec3(1.22, 1.02, 0.8), core);
 
@@ -93,8 +96,8 @@ const SKY_SRC = {
   hi: '/assets/textures/milky_way_4k.ktx2',
   lo: '/assets/textures/milky_way_2k.ktx2',
 } as const;
-/** Linear gain on the photograph (its own exposure is very dim). */
-const SKY_EXPOSURE = 2.6;
+/** Top of the stretched sky (linear): its brightest stars; the band sits far below it. */
+const SKY_EXPOSURE = 0.5;
 
 const baked = new Map<number, THREE.Texture>();
 

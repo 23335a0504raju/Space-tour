@@ -18,25 +18,25 @@ import type { Body } from './scale.ts';
 export const LOCAL_PER_TOUR = 100;
 
 /** Saturn's axial tilt (its rings' plane), degrees; planets.ts tilts the model by the same. */
-export const SATURN_TILT_DEG = 26.7;
+export const SATURN_TILT_DEG = -26.7;
 
 /** Off the flight line, in the body's own radii: x (+ starboard / - port) and y (+ up). */
 const OFFSET: Partial<Record<Body, readonly [number, number]>> = {
   // the launch: Earth below and behind the ship
   earth: [0, -1.5],
-  // passed on the port side, a little below; close: about 35° across beside the ship (Raju,
-  // 2026-12-08: "make planets a little bigger")
-  moon: [-1.75, -0.3],
-  // also on the port side, the side the Sun lights (on starboard the ship saw its night side), and a
-  // little above the ship instead of below
-  mars: [-1.7, 0.25],
-  // ahead-left of the ship while it parks among the project stations (SC08)
-  jupiter: [-2.2, 0.15],
-  // in its own ring plane (rings edge-on as the ship arrives), port side and below: just beyond the
-  // rings' outer edge (2.27 R). The ship then rises and the rings open (SC09)
+  // passed on the starboard side, in front of the Milky Way's core (the Sun behind-left lights the
+  // side facing the ship), a little below; close: about 35° across (Raju, 2026-12-08: "make planets
+  // a little bigger")
+  moon: [1.75, -0.3],
+  // also on the starboard side, a little above the ship instead of below
+  mars: [1.7, 0.25],
+  // ahead-right of the ship while it parks among the project stations (SC08)
+  jupiter: [2.2, 0.15],
+  // in its own ring plane (rings edge-on as the ship arrives), starboard side and below: just
+  // beyond the rings' outer edge (2.27 R). The ship then rises and the rings open (SC09)
   saturn: [
-    -2.6 * Math.cos((SATURN_TILT_DEG * Math.PI) / 180),
-    -2.6 * Math.sin((SATURN_TILT_DEG * Math.PI) / 180),
+    2.6 * Math.cos((SATURN_TILT_DEG * Math.PI) / 180),
+    2.6 * Math.sin((SATURN_TILT_DEG * Math.PI) / 180),
   ],
 };
 
@@ -179,7 +179,7 @@ export const SC07_END_S = SC07_ANCHORS[SC07_ANCHORS.length - 1]![1];
 
 const J = tourDistance('jupiter');
 const JR = tourRadius('jupiter');
-/** The ship parks with Jupiter ahead-left (about 18° across) while the camera visits the stations. */
+/** The ship parks with Jupiter ahead-right (about 18° across) while the camera visits the stations. */
 export const JUPITER_PARK_S = J - 2.5 * JR;
 /** SC08's time map: arrive (to 0.2), park (to 0.84), then on past Jupiter toward Saturn. */
 const SC08_ANCHORS: ReadonlyArray<readonly [number, number]> = [
@@ -236,17 +236,17 @@ export interface Comet {
   readonly tail: number;
 }
 export const COMETS: readonly Comet[] = [
-  // between the Moon and Mars, high on the starboard side
+  // between the Moon and Mars, high on the port side (the planets pass to starboard)
   {
-    at: [900, 520, -(tourDistance('moon') + 0.42 * (tourDistance('mars') - tourDistance('moon')))],
+    at: [-700, 420, -(tourDistance('moon') + 0.42 * (tourDistance('mars') - tourDistance('moon')))],
     coma: 9,
     tail: 1400,
   },
   // between Jupiter and Saturn, low to port
   {
     at: [
-      -1500,
-      -700,
+      -1300,
+      -600,
       -(tourDistance('jupiter') + 0.45 * (tourDistance('saturn') - tourDistance('jupiter'))),
     ],
     coma: 14,

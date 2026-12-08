@@ -28,10 +28,10 @@ describe('tour in space', () => {
   it('each planet passes beside the ship, huge, on its own side', () => {
     const v = new THREE.Vector3();
     bodyFromShip('moon', sc07S(SC07_PASS.moon), v);
-    expect(v.x).toBeLessThan(0); // port
+    expect(v.x).toBeGreaterThan(0); // starboard, before the Milky Way's core
     expect(Math.abs(v.z)).toBeLessThan(1e-6 * localRadius('moon') + 1);
     bodyFromShip('mars', sc07S(SC07_PASS.mars), v);
-    expect(v.x).toBeLessThan(0); // port too: the sunlit side
+    expect(v.x).toBeGreaterThan(0); // starboard too
     expect(v.y).toBeGreaterThan(0); // above the ship
     for (const [b, u] of Object.entries(SC07_PASS) as Array<['moon' | 'mars', number]>) {
       const a = deg(angularRadius(b, sc07S(u)));
