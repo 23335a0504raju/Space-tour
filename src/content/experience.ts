@@ -29,15 +29,32 @@ const A = [SRC.userAnswers];
 /** Raju, 2026-11-24: "yes no issue, under Spotmies mention them". */
 const permission = () => confirmed(true, A, 'Raju confirmed these may be named under Spotmies.');
 
+const SITES = [SRC.userSites];
+const DEVELOPED = () =>
+  fromSource(
+    ['Worked on and developed it'],
+    SITES,
+    'Raju: "spotmies projects i worked on and developed". Send what you built on it in particular.',
+  );
+/** A one-line description taken from the site's own words, and its public address. */
+const site = (url: string, summary: string) => ({
+  summary: fromSource(summary, [url, SRC.userSites], "The site's own description, shortened."),
+  links: confirmed({ live: url }, SITES, 'Address supplied by Raju.'),
+});
+const stackLater = () => missing(['Technology 1'], `Not stated yet. ${LATER}`);
+
 /**
- * Spotmies projects as Raju described them (session, 2026-11-24). Only what he said is recorded;
- * everything else stays `missing` until he sends the details.
+ * Spotmies projects as Raju described them (sessions, 2026-11-24 and 2026-12-08). What he built is
+ * only what he said; what each product is comes from its own site. The rest stays `missing`.
  */
 const spotmiesProjects: readonly WorkProject[] = [
   {
     id: 'sports-paramount',
-    name: fromSource('Sports Paramount', U, 'Raju wrote "sportsparamount". Confirm the spelling.'),
-    summary: fromSource('A sports platform.', U, `"Completely related to sports side". ${LATER}`),
+    name: fromSource('Sports Paramount', [...U, SRC.siteSportsParamount]),
+    ...site(
+      SRC.siteSportsParamount,
+      'Competitive sports tournaments: register once, take part in many events.',
+    ),
     contribution: fromSource(
       [
         'Designed the complete architecture',
@@ -46,8 +63,7 @@ const spotmiesProjects: readonly WorkProject[] = [
       U,
       'Raju: "fully handled by me, complete architecture to full functional, start to end".',
     ),
-    stack: missing(['Technology 1'], `Not stated yet. ${LATER}`),
-    links: missing({}, `Not stated yet. ${LATER}`),
+    stack: stackLater(),
     publicPermission: permission(),
   },
   {
@@ -68,21 +84,43 @@ const spotmiesProjects: readonly WorkProject[] = [
     publicPermission: permission(),
   },
   {
-    id: 'openplan-ai',
-    name: fromSource('OpenPlan AI landing page', U),
-    summary: missing('What OpenPlan AI is.', `Not stated yet. ${LATER}`),
-    contribution: fromSource(['Built the landing page'], U, 'Confirm this was your build.'),
-    stack: missing(['Technology 1'], `Not stated yet. ${LATER}`),
-    links: missing({}, `Not stated yet. ${LATER}`),
+    id: 'mutiny',
+    name: fromSource('MutinyX', [SRC.siteMutiny, SRC.userSites]),
+    ...site(SRC.siteMutiny, 'One network where creators, brands and agencies connect.'),
+    contribution: DEVELOPED(),
+    stack: stackLater(),
     publicPermission: permission(),
   },
   {
-    id: 'mutiny',
-    name: fromSource('Mutiny', U),
-    summary: fromSource('A social media connectivity project.', U, LATER),
-    contribution: missing(['What you built'], `Not stated yet. ${LATER}`),
-    stack: missing(['Technology 1'], `Not stated yet. ${LATER}`),
-    links: missing({}, `Not stated yet. ${LATER}`),
+    id: 'chamillion',
+    name: fromSource('Chamillion', [SRC.siteChamillion, SRC.userSites]),
+    ...site(SRC.siteChamillion, 'WhatsApp, email and calls in one workspace, with one inbox.'),
+    contribution: DEVELOPED(),
+    stack: stackLater(),
+    publicPermission: permission(),
+  },
+  {
+    id: 'openplan-ai',
+    name: fromSource('OpenPlan AI', [...U, SRC.siteOpenPlan]),
+    ...site(SRC.siteOpenPlan, 'The AI planning layer for hardware teams.'),
+    contribution: fromSource(['Built the landing page'], U, 'Confirm this was your build.'),
+    stack: stackLater(),
+    publicPermission: permission(),
+  },
+  {
+    id: 'referral-bazaar',
+    name: fromSource('Referral Bazaar', [SRC.siteReferralBazaar, SRC.userSites]),
+    ...site(SRC.siteReferralBazaar, 'A referral rewards platform for shop owners across India.'),
+    contribution: DEVELOPED(),
+    stack: stackLater(),
+    publicPermission: permission(),
+  },
+  {
+    id: 'scaleup-stories',
+    name: fromSource('ScaleUp Stories', [SRC.siteScaleUp, SRC.userSites]),
+    ...site(SRC.siteScaleUp, 'A podcast of founder stories, for builders and founders.'),
+    contribution: DEVELOPED(),
+    stack: stackLater(),
     publicPermission: permission(),
   },
 ];

@@ -36,6 +36,27 @@ export const BELT = { centre: [0, 0, -840] as const, spread: [300, 50, 230] as c
 /** Sun direction (unit-ish): from behind-right (the camera side), so each body is seen with a different phase. */
 export const SUN = [0.55, 0.35, 0.75] as const;
 
+/**
+ * The Spotmies sites ride six asteroids past the ship in the belt (FleetRocks.tsx): they fly in,
+ * hold under their cards at `rest`, and sweep out. All in scroll time, so it reverses exactly.
+ */
+export const FLEET = {
+  rest: 0.76,
+  band: 0.1,
+  in: [0.65, 0.71],
+  out: [0.84, 0.885],
+} as const;
+const ramp = (t: number, [a, b]: readonly [number, number]) => {
+  const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
+export const fleetIn = (t: number) => ramp(t, FLEET.in);
+export const fleetOut = (t: number) => ramp(t, FLEET.out);
+/** Marks the empty box under each card where its asteroid goes. */
+export const ROCK_ANCHOR = 'data-rock-anchor';
+/** The personal projects' card, after the six sites. */
+export const BEACONS = { rest: 0.93, band: 0.06 } as const;
+
 /** Camera offsets relative to the ship (position, then look-at offset). */
 const rel: ShotKey[] = [
   // SC06's departure chase (handoff.ts): below-behind, looking up past the ship
@@ -57,8 +78,12 @@ const rel: ShotKey[] = [
   { t: 0.48, position: [14, 7, 46], target: [-26, 2, -70], fov: 56 },
   { t: 0.56, position: [12, 6, 38], target: [-44, 4, -34], fov: 60 },
   { t: 0.68, position: [14, 6, 44], target: [-10, 0, -90], fov: 56 },
-  // belt entry: behind and above the ship for parallax
-  { t: 0.8, position: [10, 7, 18], target: [0, 0, -50], fov: 60 },
+  // the six sites: the camera turns off the flight line, leaving the ship low at the left, so the
+  // cards stand against open belt
+  { t: 0.72, position: [20, 9, 46], target: [34, 2, -70], fov: 56 },
+  { t: 0.82, position: [20, 9, 36], target: [32, 2, -70], fov: 57 },
+  // behind and above the ship for parallax
+  { t: 0.9, position: [10, 7, 18], target: [0, 0, -50], fov: 60 },
   { t: 1, position: [-8, 5, 14], target: [2, 0, -60], fov: 62 },
 ];
 

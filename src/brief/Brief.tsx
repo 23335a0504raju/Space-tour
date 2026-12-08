@@ -3,6 +3,7 @@ import type { Experience, Project, WorkProject } from '../content/index.ts';
 import { ContactPanel } from '../ui/ContactPanel.tsx';
 import { FactText, shouldShow } from '../ui/FactText.tsx';
 import { Portrait } from '../ui/Portrait.tsx';
+import { PROJECT_MEDIA } from '../ui/projectMedia.ts';
 import styles from './Brief.module.css';
 
 const {
@@ -45,9 +46,21 @@ function WorkProjectCard({ project }: { project: WorkProject }) {
   // Templates (status "missing") are dev-only until Raju supplies the real details.
   if (!shouldShow(project.name)) return null;
   const isTemplate = !isPublishable(project.name);
+  const media = PROJECT_MEDIA[project.id];
   return (
     <li className={styles.workProject} data-template={isTemplate || undefined}>
       {isTemplate && DEV && <p className={styles.templateTag}>Template: details to be provided</p>}
+      {media && (
+        <img
+          className={styles.shot}
+          src={media}
+          alt={`Home page of ${project.name.value}`}
+          width={720}
+          height={405}
+          loading="lazy"
+          decoding="async"
+        />
+      )}
       <h4>
         <FactText fact={project.name} />
       </h4>

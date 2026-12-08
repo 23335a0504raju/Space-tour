@@ -76,7 +76,7 @@ export function makeRocks(
  * evaluated in each rock's own unit space, applied as a bump to the shading normal from screen-space
  * derivatives. No textures; the low tier drops the second crater octave.
  */
-function createRockMaterial(low: boolean): THREE.MeshStandardMaterial {
+export function createRockMaterial(low: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader

@@ -23,6 +23,16 @@ export const SRC = {
   userAnswers: 'Raju, session 2026-11-24: answers to the ten open decisions',
   /** Raju's own account of his Spotmies work, in session (2026-11-24). */
   userSpotmies: 'Raju, session 2026-11-24: Spotmies projects and responsibilities',
+  /** Raju, 2026-12-08: the Spotmies sites he "worked on and developed", with a screenshot of each. */
+  userSites:
+    'Raju, session 2026-12-08: Spotmies sites he worked on and developed, with screenshots',
+  // what each site says about itself, as shown in those screenshots
+  siteSportsParamount: 'https://www.sportsparamount.com/',
+  siteMutiny: 'https://mutinyx.in/',
+  siteChamillion: 'https://www.chamillion.si/',
+  siteOpenPlan: 'https://www.openplanai.com/',
+  siteReferralBazaar: 'https://www.referralbazaar.com/',
+  siteScaleUp: 'https://www.scaleupstories.com/',
   // LinkedIn, read-only, 2026-11-24 (Claude in Chrome; text copied verbatim, pasted by Raju)
   linkedin:
     'LinkedIn profile https://www.linkedin.com/in/rajuchowdavada/ (About, headline; read 2026-11-24)',

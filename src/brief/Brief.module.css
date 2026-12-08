@@ -790,3 +790,11 @@ ul.credits {
     background: none;
   }
 }
+
+/* a work project's home page (the Spotmies sites) */
+.shot {
+  width: min(100%, 22rem);
+  height: auto;
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+}

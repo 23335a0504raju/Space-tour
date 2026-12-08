@@ -7,6 +7,7 @@ import { useJourneyStore } from '../../engine/store.ts';
 import type { ChapterImpl, ChapterSceneProps } from '../contract.ts';
 import { Starfield } from '../greybox/parts.tsx';
 import { Belt } from './Belt.tsx';
+import { FleetRocks } from './FleetRocks.tsx';
 import { HelVela } from '../ship/HelVela.tsx';
 import {
   createAtmosphereMaterial,
@@ -129,6 +130,7 @@ function OutboundScene({ id, frame }: ChapterSceneProps) {
       <group position={[...BELT.centre]}>
         <Belt count={low ? 130 : 520} spread={SPREAD} seed={9} low={low} />
       </group>
+      <FleetRocks id={id} frame={frame} />
       {/* Jupiter ahead, beyond the belt: where SC08 has it from the ship (handoff.ts) */}
       <mesh ref={jupiter} position={[...JUPITER_AHEAD]} rotation={[0.12, 0.6, 0.05]}>
         <sphereGeometry args={[JUPITER_RADIUS, low ? 64 : 128, low ? 48 : 96]} />

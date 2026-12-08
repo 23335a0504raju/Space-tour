@@ -33,7 +33,8 @@ describe('buildTrack', () => {
     // shortened from 33.5 for pace (UI_SCROLL_AUDIT.md step 1)
     expect(track.totalScreens).toBeGreaterThan(20);
     // and the three anime worlds and Crew Record's third card lengthened (2026-11-27)
-    expect(track.totalScreens).toBeLessThan(26);
+    // (and the belt's second stop, for the six Spotmies sites: 2026-12-08)
+    expect(track.totalScreens).toBeLessThan(27);
   });
 
   it('portrait tracks are shorter but keep the same proportions', () => {

@@ -148,6 +148,25 @@
   entry hitch in SC02–SC04 67 ms (`measure-freezes`).
 - Checks: verify 159/159, build OK, Playwright 28 passed, 2 skipped.
 
+## Done (2026-12-08, chair, lift, cabin, loading; not committed yet)
+- Raju: body blending into the chair; lift not modern; cockpit floor and sides not high-tech; load properly before.
+- Chair: the walk goes wider round the pilot couch, whose leg rest is folded down (`cockpit/arrival.ts`, tested).
+- Cabin: the hull arc covered the bottom half and drew only outer faces, so there were no side walls. Now a plated
+  barrel vault with ribs and light rails (`cockpit/Hull.tsx`), new wall and deck textures (`room/surfaces.ts`).
+- Lift: portal, pocket doors and cab (`room/LiftDoor.tsx`, `liftShape.ts`), centred on the model's doorway; the
+  model's rail across the lift car removed (`scripts/optimize-bridge.ts`).
+- Loading: SC04 is mounted, compiled and drawn once behind the gate (`primeChapter`, `openingWarm`); the freeze at
+  the lift (180-300 ms) is gone. `engine/MergedStatic.tsx` merges static furniture.
+- Draw calls in SC04: 116-121 at the cards; 151 Balanced / 104 Low as he steps out of the lift (budget 150, plan 70).
+- Checks: verify 164/164, build OK, Playwright 28 passed, 2 skipped.
+
+## Done (2026-12-08, the six Spotmies sites; not committed yet)
+
+- SC07 now has two stops. 0.76: "Developed at Spotmies LLP", six cards (screenshot, one line, link), each standing on an asteroid (`outbound/FleetRocks.tsx` places them under `WorkFleet.tsx`'s cards from the shot, so any window shape lines up). 0.93: the personal "More projects". SC07 is 2.4 screens (total 26.75).
+- Content: `src/content/experience.ts`. Descriptions come from each site's own words; "Worked on and developed it" is all Raju has said about MutinyX, Chamillion, Referral Bazaar and ScaleUp Stories.
+- The SC04 work card gives Sports Paramount and Cloud their own entries and names the other five in one line. The Mission Brief shows all of them with pictures and links.
+- Open: Raju to say what he built on each of the four, and the stack used; confirm the sites may be shown with these screenshots.
+
 ## Remaining tasks, in order
 1. Review the line art (ink from depth) in SC10-SC12 with Raju.
 2. The farm on Low still uses the simplified copy (thin trees and ridges): a better low variant if it matters.
