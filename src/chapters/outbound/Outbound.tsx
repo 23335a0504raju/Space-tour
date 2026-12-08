@@ -7,7 +7,9 @@ import { useJourneyStore } from '../../engine/store.ts';
 import type { ChapterImpl, ChapterSceneProps } from '../contract.ts';
 import { Starfield } from '../greybox/parts.tsx';
 import { Belt } from './Belt.tsx';
-import { FleetRocks } from './FleetRocks.tsx';
+import { Outposts } from './Outposts.tsx';
+import { OUTPOSTS } from './outposts.ts';
+import type { Clearing } from './Belt.tsx';
 import { HelVela } from '../ship/HelVela.tsx';
 import {
   createAtmosphereMaterial,
@@ -41,6 +43,21 @@ const TEX = {
 const ENGINE = { current: 0.45 };
 const SUN_POS = new THREE.Vector3(...SUN).normalize().multiplyScalar(200);
 const SPREAD: [number, number, number] = [...BELT.spread];
+/** Each outpost, and the camera's line of sight to it, is kept free of belt rocks. */
+const toBelt = (p: readonly number[]): [number, number, number] => [
+  (p[0] ?? 0) - BELT.centre[0],
+  (p[1] ?? 0) - BELT.centre[1],
+  (p[2] ?? 0) - BELT.centre[2],
+];
+const CLEAR: readonly Clearing[] = OUTPOSTS.flatMap((o) => [
+  { a: toBelt(o.rock.centre), b: toBelt(o.screen.centre), r: 9 },
+  // the line of sight, carried on past the hologram so nothing shows through its glass
+  {
+    a: toBelt(o.view.position),
+    b: toBelt(o.screen.centre.map((c, k) => c + (c - (o.view.position[k] ?? 0)) * 0.8)),
+    r: 7,
+  },
+]);
 
 function OutboundScene({ id, frame }: ChapterSceneProps) {
   const gl = useThree((s) => s.gl);
@@ -128,9 +145,9 @@ function OutboundScene({ id, frame }: ChapterSceneProps) {
         <sphereGeometry args={[MARS.radius * 1.06, 48, 32]} />
       </mesh>
       <group position={[...BELT.centre]}>
-        <Belt count={low ? 130 : 520} spread={SPREAD} seed={9} low={low} />
+        <Belt count={low ? 130 : 520} spread={SPREAD} seed={9} low={low} clear={CLEAR} />
       </group>
-      <FleetRocks id={id} frame={frame} />
+      <Outposts id={id} frame={frame} />
       {/* Jupiter ahead, beyond the belt: where SC08 has it from the ship (handoff.ts) */}
       <mesh ref={jupiter} position={[...JUPITER_AHEAD]} rotation={[0.12, 0.6, 0.05]}>
         <sphereGeometry args={[JUPITER_RADIUS, low ? 64 : 128, low ? 48 : 96]} />

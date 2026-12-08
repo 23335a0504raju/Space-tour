@@ -7,9 +7,10 @@ import { CARD_REST, MOON_ANCHOR } from './homecoming/homecoming.ts';
 import { WORLD_TITLES, WorldTitleCard } from './anime/titles.tsx';
 import { FactText, shouldShow } from '../ui/FactText.tsx';
 import { PROJECT_MEDIA } from '../ui/projectMedia.ts';
-import { BEACONS, FLEET } from './outbound/outbound.ts';
+import { BEACONS_STOP, SC07_DWELL } from './outbound/outboundTime.ts';
+import { OUTPOSTS } from './outbound/outposts.ts';
 import { WorkCard } from './WorkCard.tsx';
-import { fleetProjects, WorkFleet } from './WorkFleet.tsx';
+import { OutpostCard, outpostProjects } from './OutpostCard.tsx';
 import styles from './overlays.module.css';
 
 /**
@@ -24,9 +25,8 @@ export interface OverlayDef {
   /**
    * 'editorial': large type straight over the scene on a soft vignette, no panel box.
    * 'world': an anime world's floating title.
-   * 'fleet': a grid of small cards, each standing on an asteroid in the scene.
    */
-  readonly variant?: 'editorial' | 'showcase' | 'card' | 'world' | 'fleet';
+  readonly variant?: 'editorial' | 'showcase' | 'card' | 'world';
   /** Half-width of the readable band around the rest point, in local t (default 0.12). */
   readonly band?: number;
   readonly label: string;
@@ -291,25 +291,29 @@ const allOverlayDefs: readonly OverlayDef[] = [
       </>
     ),
   },
-  // the sites built in a job, one to an asteroid in the belt (outbound/FleetRocks.tsx)
-  ...experience
-    .filter((job) => fleetProjects(job).length > 0)
-    .slice(0, 1)
-    .map((job): OverlayDef => ({
-      key: `fleet-${job.id}`,
-      chapterId: 'sc07-outbound',
-      rest: FLEET.rest,
-      band: FLEET.band,
-      placement: 'center',
-      variant: 'fleet',
-      label: `Built at ${job.organisation.value}`,
-      render: () => <WorkFleet job={job} />,
-    })),
+  // the sites built in a job, one to a survey outpost in the belt (outbound/outposts.ts): the
+  // hologram is on one side of the frame, the card on the other
+  ...experience.slice(0, 1).flatMap((job) => {
+    const sites = outpostProjects(job);
+    return sites.map((p, i): OverlayDef => {
+      const o = OUTPOSTS.find((x) => x.site === p.id);
+      return {
+        key: `outpost-${p.id}`,
+        chapterId: 'sc07-outbound',
+        rest: o?.stop ?? 0.5,
+        band: SC07_DWELL.width / 2,
+        placement: (o?.side ?? -1) < 0 ? 'right' : 'left',
+        variant: 'showcase',
+        label: `${p.name.value}, developed at ${job.organisation.value}`,
+        render: () => <OutpostCard job={job} project={p} index={i} total={sites.length} />,
+      };
+    });
+  }),
   {
     key: 'supporting',
     chapterId: 'sc07-outbound',
-    rest: BEACONS.rest,
-    band: BEACONS.band,
+    rest: BEACONS_STOP,
+    band: SC07_DWELL.width / 2,
     placement: 'right',
     label: 'More projects',
     render: () => (

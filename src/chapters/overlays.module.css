@@ -1011,151 +1011,15 @@
   }
 }
 
-/* ── The Spotmies sites in the belt: six small cards, each standing on an asteroid ──────────────
- * No box around the group: every card has its own surface, and under it an empty strip where the
- * scene places that card's rock (outbound/FleetRocks.tsx). */
-.panel.fleet,
-:root[data-tier='balanced'] .panel.fleet {
-  inset: 7rem var(--gutter) 5.25rem;
-  width: min(64rem * var(--fit), calc(100vw - 2 * var(--gutter)));
-  max-width: none;
-  margin: auto;
-  padding: 0;
-  overflow: visible;
-  background: none;
-  backdrop-filter: none;
-  border: 0;
-  box-shadow: none;
-  /* only the cards take the pointer: the gaps between them belong to the page */
-  pointer-events: none;
+/* ── Survey outposts (SC07): the showcase card beside each site's hologram ─────────────────── */
+.outpostDid {
+  font-size: 0.875rem;
+  color: rgb(233 231 225 / 86%);
 }
 
-.panel.fleet::after {
-  content: none;
-}
-
-.fleet .heading {
-  margin-top: calc(-1 * var(--space-2));
-}
-
-.sites {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-6);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-  text-align: left;
-}
-
-.site {
-  position: relative;
-  display: grid;
-  align-content: start;
-  overflow: hidden;
-  background: rgb(9 11 17 / 82%);
-  border: 1px solid rgb(233 231 225 / 16%);
-  border-radius: 6px;
-  pointer-events: auto;
-  transition: border-color 240ms var(--ease-out);
-}
-
-.site:hover,
-.site:focus-within {
-  border-color: var(--color-accent);
-}
-
-.site img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  border-bottom: 1px solid var(--color-rule);
-}
-
-.siteText {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
-}
-
-.siteText h3 {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.siteText p {
-  /* two lines, so every card in a row is the same height */
-  min-height: 2.8em;
-  font-size: 0.7813rem;
-  line-height: 1.4;
-  color: rgb(233 231 225 / 82%);
-}
-
-/* the whole card is the link */
-.visit {
+.outpostHost {
   font-family: var(--font-mono);
   font-size: var(--text-meta);
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
-.visit::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.visit:focus-visible {
-  outline: none;
-}
-
-.visit:focus-visible::after {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -3px;
-}
-
-.rock {
-  height: clamp(2.25rem, 6svh, 4rem);
-}
-
-@media (max-width: 720px) {
-  .panel.fleet,
-  :root[data-tier='balanced'] .panel.fleet {
-    inset: 6rem var(--space-3) 5.25rem;
-    width: auto;
-    max-height: none;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .sites {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-
-  .siteText {
-    padding: var(--space-1) var(--space-2);
-  }
-
-  .siteText h3 {
-    flex-wrap: wrap;
-    gap: 0;
-    font-size: 0.75rem;
-  }
-
-  .siteText p {
-    display: none;
-  }
-
-  .rock {
-    height: var(--space-4);
-  }
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
 }

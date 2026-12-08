@@ -24,8 +24,6 @@ export const CRITICAL_ASSETS: readonly string[] = [
   '/assets/textures/earth_day_2k.ktx2',
   // the hologram on the desk
   '/assets/me/hologram.ktx2',
-  // the launch pad seen through the cockpit's windscreen
-  '/assets/models/launch-pad.glb',
 ];
 
 /**
@@ -85,6 +83,7 @@ export const JOURNEY_ASSETS: readonly string[] = [
   '/assets/projects/openplan-ai.webp',
   '/assets/projects/referral-bazaar.webp',
   '/assets/projects/scaleup-stories.webp',
+  '/assets/projects/outposts.ktx2',
 ];
 
 export interface PreloadProgress {
