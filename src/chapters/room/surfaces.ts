@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
 
 /**
- * Spacecraft cabin surfaces, generated in code (no texture files, nothing to license): smooth
- * composite wall panels with fine seams, and a non-slip grated deck. Shared by the room
- * (SC02/SC03) and the cockpit (SC04).
+ * Spacecraft cabin surfaces for the cockpit (SC04), generated in code (no texture files, nothing to
+ * license): dark composite wall plates with cut corners, vents, fasteners and light channels, and a
+ * plated deck with recessed guide lights. Each has an emissive map, so only the lights glow.
  */
-export type CabinKind = 'wall' | 'ceiling' | 'floor';
+export type CabinKind = 'wall' | 'floor';
 
 const SIZE = 512;
 const cache = new Map<string, HTMLCanvasElement>();
@@ -25,98 +25,202 @@ function canvas(key: string, draw: (g: CanvasRenderingContext2D) => void): HTMLC
   return c;
 }
 
-/** One composite panel: soft gradient, a fine seam on the edge and a shallow inset. */
+/** A rectangle with its corners cut at 45 degrees. */
+function plate(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cut: number,
+) {
+  g.beginPath();
+  g.moveTo(x + cut, y);
+  g.lineTo(x + w - cut, y);
+  g.lineTo(x + w, y + cut);
+  g.lineTo(x + w, y + h - cut);
+  g.lineTo(x + w - cut, y + h);
+  g.lineTo(x + cut, y + h);
+  g.lineTo(x, y + h - cut);
+  g.lineTo(x, y + cut);
+  g.closePath();
+}
+
+/** A raised plate: dark groove round it, face, and a thin highlight on its upper edge. */
+function raised(
+  g: CanvasRenderingContext2D,
+  [x, y, w, h, cut]: readonly [number, number, number, number, number],
+  face: string,
+) {
+  plate(g, x, y, w, h, cut);
+  g.fillStyle = face;
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = '#0b0d12';
+  g.stroke();
+  g.lineWidth = 2;
+  g.strokeStyle = 'rgba(190,210,240,0.28)';
+  g.beginPath();
+  g.moveTo(x + 4, y + cut);
+  g.lineTo(x + cut, y + 4);
+  g.lineTo(x + w - cut, y + 4);
+  g.stroke();
+}
+
+function bolt(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.fillStyle = '#12151b';
+  g.beginPath();
+  g.arc(x, y, 6, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#7d8798';
+  g.beginPath();
+  g.arc(x - 1, y - 1, 2.5, 0, Math.PI * 2);
+  g.fill();
+}
+
+const WALL_PLATES = [
+  [20, 20, 300, 300, 34],
+  [344, 20, 148, 190, 22],
+  [344, 232, 148, 260, 22],
+  [20, 344, 300, 148, 26],
+] as const;
+/** [x, y, w, h, colour] of the wall's lights, shared by the colour and emissive maps. */
+const WALL_LIGHTS = [
+  [60, 330, 220, 5, '#4fd8ff'],
+  [331, 60, 5, 120, '#4fd8ff'],
+  [372, 190, 14, 6, '#ffb04a'],
+  [394, 190, 14, 6, '#5fd3a1'],
+  [48, 46, 46, 5, '#ffb870'],
+] as const;
+
 function wallCanvas(): HTMLCanvasElement {
   return canvas('wall', (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, SIZE);
-    grad.addColorStop(0, '#e6e9ee');
-    grad.addColorStop(1, '#d3d8df');
-    g.fillStyle = grad;
+    g.fillStyle = '#171b23';
     g.fillRect(0, 0, SIZE, SIZE);
-    g.fillStyle = '#e9ecf0';
-    g.fillRect(40, 40, SIZE - 80, SIZE - 80);
-    g.strokeStyle = '#b4bbc6';
-    g.lineWidth = 3;
-    g.strokeRect(40, 40, SIZE - 80, SIZE - 80);
-    g.strokeStyle = '#f6f8fa';
-    g.lineWidth = 2;
-    g.strokeRect(44, 44, SIZE - 88, SIZE - 88);
-    g.strokeStyle = '#7f8794';
-    g.lineWidth = 4;
-    g.strokeRect(2, 2, SIZE - 4, SIZE - 4);
+    for (const [i, p] of WALL_PLATES.entries()) raised(g, p, i % 2 === 0 ? '#3c4352' : '#323846');
+    // an inset service hatch
+    raised(g, [64, 84, 212, 190, 20], '#2a303c');
+    for (const [x, y] of [
+      [82, 102],
+      [258, 102],
+      [82, 256],
+      [258, 256],
+    ] as const)
+      bolt(g, x, y);
+    // vent slats
+    g.fillStyle = '#0b0d12';
+    for (let i = 0; i < 8; i += 1) g.fillRect(366, 262 + i * 24, 104, 9);
+    // stencil marks (shapes only, no words)
+    g.fillStyle = 'rgba(190,205,230,0.35)';
+    for (let i = 0; i < 14; i += 1) g.fillRect(52 + i * 9, 440, i % 3 === 0 ? 6 : 3, 24);
+    for (const [x, y, w, h, c] of WALL_LIGHTS) {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    }
   });
 }
 
-function slots(g: CanvasRenderingContext2D, fill: string) {
-  g.fillStyle = fill;
-  const w = 104;
-  const h = 22;
-  for (let row = 0; row < 8; row += 1) {
-    const y = row * 64 + 21;
-    const off = row % 2 === 0 ? 0 : 64;
-    for (let col = -1; col < 4; col += 1) {
-      const x = col * 128 + off + 12;
+function wallGlowCanvas(): HTMLCanvasElement {
+  return canvas('wallGlow', (g) => {
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, SIZE, SIZE);
+    for (const [x, y, w, h, c] of WALL_LIGHTS) {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    }
+  });
+}
+
+/** Rows of short raised tread bars, alternating direction (diamond plate). */
+function tread(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number) {
+  g.lineWidth = 6;
+  g.lineCap = 'round';
+  for (let row = 0, y = y0 + 16; y < y0 + h - 8; row += 1, y += 30) {
+    for (let col = 0, x = x0 + 16; x < x0 + w - 8; col += 1, x += 30) {
+      const k = (row + col) % 2 === 0 ? 1 : -1;
       g.beginPath();
-      g.roundRect(x, y, w, h, h / 2);
-      g.fill();
+      g.moveTo(x - 7, y - 7 * k);
+      g.lineTo(x + 7, y + 7 * k);
+      g.stroke();
     }
   }
 }
 
-/** Deck grating: dark plate with rows of staggered oblong slots. */
 function floorCanvas(): HTMLCanvasElement {
   return canvas('floor', (g) => {
-    g.fillStyle = '#3a404a';
+    g.fillStyle = '#10131a';
     g.fillRect(0, 0, SIZE, SIZE);
-    slots(g, '#171a20');
-    g.strokeStyle = '#2b3038';
-    g.lineWidth = 6;
-    g.strokeRect(0, 0, SIZE, SIZE);
+    raised(g, [18, 18, 476, 476, 54], '#333946');
+    raised(g, [70, 70, 372, 372, 36], '#272c37');
+    g.strokeStyle = 'rgba(150,165,190,0.32)';
+    tread(g, 82, 82, 348, 348);
+    for (const [x, y] of [
+      [46, 74],
+      [74, 46],
+      [466, 74],
+      [438, 46],
+      [46, 438],
+      [74, 466],
+      [466, 438],
+      [438, 466],
+    ] as const)
+      bolt(g, x, y);
+    g.fillStyle = '#2f9cc0';
+    g.fillRect(196, 44, 120, 5);
+    g.fillRect(196, 463, 120, 5);
   });
 }
 
-function floorBumpCanvas(): HTMLCanvasElement {
-  return canvas('floorBump', (g) => {
-    g.fillStyle = '#ffffff';
+function floorGlowCanvas(): HTMLCanvasElement {
+  return canvas('floorGlow', (g) => {
+    g.fillStyle = '#000000';
     g.fillRect(0, 0, SIZE, SIZE);
-    slots(g, '#000000');
+    g.fillStyle = '#4fd8ff';
+    g.fillRect(196, 44, 120, 5);
+    g.fillRect(196, 463, 120, 5);
   });
 }
 
 const BASE = {
-  wall: { color: '#b4bac4', roughness: 0.55, metalness: 0.05 },
-  ceiling: { color: '#6b717c', roughness: 0.6, metalness: 0.05 },
-  floor: { color: '#d4d8de', roughness: 0.7, metalness: 0.4 },
+  wall: { roughness: 0.48, metalness: 0.45, draw: wallCanvas, glow: wallGlowCanvas },
+  floor: { roughness: 0.55, metalness: 0.6, draw: floorCanvas, glow: floorGlowCanvas },
 } as const;
 
-function tile(c: HTMLCanvasElement, repeat: [number, number], srgb: boolean): THREE.CanvasTexture {
+function tile(c: HTMLCanvasElement, repeat: [number, number]): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
-  t.anisotropy = 4;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-/** A cabin surface material. `repeat` is tiles across / along the mesh's UVs (about 1 m each). */
+/** A cabin surface material. `repeat` is tiles across / along the mesh's UVs. */
 export function useCabinSurface(
   kind: CabinKind,
   repeat: [number, number],
-  color?: string,
+  side: THREE.Side = THREE.FrontSide,
 ): THREE.MeshStandardMaterial {
   const [rx, ry] = repeat;
-  const { material, map, bump } = useMemo(() => {
-    const m = tile(kind === 'floor' ? floorCanvas() : wallCanvas(), [rx, ry], true);
-    const b = kind === 'floor' ? tile(floorBumpCanvas(), [rx, ry], false) : null;
+  const { material, map, glow } = useMemo(() => {
+    const { draw, glow: drawGlow, roughness, metalness } = BASE[kind];
+    const m = tile(draw(), [rx, ry]);
+    const e = tile(drawGlow(), [rx, ry]);
     const mat = new THREE.MeshStandardMaterial({
-      ...BASE[kind],
       map: m,
-      ...(b ? { bumpMap: b, bumpScale: 1.5 } : {}),
-      ...(color ? { color: new THREE.Color(color) } : {}),
+      // the plates double as their own relief
+      bumpMap: m,
+      bumpScale: 1.2,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveMap: e,
+      emissiveIntensity: 1.1,
+      roughness,
+      metalness,
+      side,
     });
-    return { material: mat, map: m, bump: b };
-  }, [kind, rx, ry, color]);
-  useDisposeOnUnmount(map, bump, material);
+    return { material: mat, map: m, glow: e };
+  }, [kind, rx, ry, side]);
+  useDisposeOnUnmount(map, glow, material);
   return material;
 }

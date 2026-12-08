@@ -56,15 +56,29 @@ export function ignitionAt(t: number, out: IgnitionState): IgnitionState {
   return out;
 }
 
-/** Out of the lift, round the left of the pilot seat (clear of the pedestal), to its front. */
+/**
+ * The couch's ground footprint (Seat in Cockpit.tsx; metres from the seat's origin at SEAT_X, z):
+ * arm rests to arm rests, from the front of the pan (leg rest folded) back to the headrest.
+ */
+export const SEAT_FOOTPRINT = { z: -0.2, halfWidth: 0.39, front: -0.26, back: 0.85 } as const;
+export const SEAT_X = [-0.5, 0.55] as const;
+
+/**
+ * The pilot couch's leg rest: folded down while he walks round and sits (he used to walk and sit
+ * straight through it), and it stays down under his knees once seated. Rotation about x in radians.
+ */
+export const LEG_REST = { raised: 0.5, folded: -1.45 } as const;
+
+/** Out of the lift, behind the seats, wide round the left of the pilot seat, to its front. */
 const PATH = new THREE.CatmullRomCurve3(
   [
     [0.9, 2.15],
-    [0.9, 1.15],
-    [-0.2, 0.75],
-    [-1.15, 0.45],
-    [-1.18, -0.45],
-    [-0.5, -0.66],
+    [0.9, 1.2],
+    [-0.2, 1.15],
+    [-1.15, 0.85],
+    [-1.36, -0.05],
+    [-1.2, -0.7],
+    [-0.5, -0.68],
   ].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   false,
   'centripetal',

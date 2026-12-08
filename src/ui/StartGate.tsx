@@ -21,6 +21,8 @@ const QUIET_MS = 600;
 const REVEAL_DELAY_MS = 250;
 /** A first frame that never settles (a very slow driver) must not keep the title away. */
 const DRAWN_GIVE_UP_MS = 8000;
+/** Longest the title waits for the cockpit to be built behind the cover. */
+const WARM_GIVE_UP_MS = 8000;
 /** Frames this short (ms) mean the first scene draws smoothly: its one-off work is done. */
 const SMOOTH_FRAME_MS = 60;
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+<>/';
@@ -86,6 +88,7 @@ export function StartGate() {
   const enter = useJourneyStore((s) => s.enter);
   const enteredBy = useJourneyStore((s) => s.enteredBy);
   const assetsReady = useJourneyStore((s) => s.assetsReady);
+  const openingWarm = useJourneyStore((s) => s.openingWarm);
   // scene loaders (from the in-memory copies): used only to know the first scene is built
   const { progress, active } = useProgress();
   const [skipped] = useState(entered); // ?gate=off: no gate, no hint (tests, captures)
@@ -148,11 +151,21 @@ export function StartGate() {
     return () => window.clearTimeout(id);
   }, [assetsReady, progress, active]);
 
+  // a cockpit that never reports (a failed file, a slow driver) must not keep the title away
+  useEffect(() => {
+    if (!ready || openingWarm) return;
+    const id = window.setTimeout(
+      () => useJourneyStore.getState().setOpeningWarm(),
+      WARM_GIVE_UP_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [ready, openingWarm]);
+
   // Then let the scene draw behind the cover until its frames are smooth. Its first frames do
   // one-off work (shader links, texture uploads) that froze the title as it animated in; now it
   // happens while the loader, in its worker, keeps moving.
   useEffect(() => {
-    if (!ready || drawn) return;
+    if (!ready || !openingWarm || drawn) return;
     let frames = 0;
     let last = 0;
     let done = false;
@@ -172,7 +185,7 @@ export function StartGate() {
       stop();
       window.clearTimeout(giveUp);
     };
-  }, [ready, drawn]);
+  }, [ready, openingWarm, drawn]);
 
   // reveal once the ring has closed on a drawn scene
   useEffect(() => {

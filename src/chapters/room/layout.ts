@@ -54,9 +54,12 @@ export const PIT = { x: 0.04, z: -5.35, radius: 2.1 } as const;
  * stepping down from the raised platform's north tip. `light` is inside the box (room metres).
  */
 export const LIFT = {
-  /** the doorway, on the box's east side (its other sides are walls) */
-  x: -4.75,
-  z: -8.8,
+  /**
+   * the doorway, on the box's east side (its other sides are walls): centred on the model's own
+   * frame (scripts/plan-view.ts) and just in front of it, so none of it cuts across the doors
+   */
+  x: -4.67,
+  z: -8.57,
   y: 0,
   radius: 0.5,
   light: [-5.7, 2.0, -8.75] as const,

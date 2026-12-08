@@ -66,7 +66,7 @@ export const PATH_POINTS: ReadonlyArray<readonly [number, number, number]> = [
   // (kept ~0.5 m off the diagonal wall: the body and the arm swing clipped into it)
   [-4.45, -7.7, UP],
   [-4.25, -8.15, 0],
-  [-4.3, -8.65, 0],
+  [-4.22, -8.5, 0],
   [LIFT.x, LIFT.z, LIFT.y],
   [LIFT.x - 0.55, LIFT.z, LIFT.y],
 ];
