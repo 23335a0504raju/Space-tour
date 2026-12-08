@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createShotState } from '../engine/camera/shots.ts';
 import type { ShotState } from '../engine/camera/shots.ts';
-import { END_Z, JUPITER_AHEAD, outboundShot, shipZ as outboundZ } from './outbound/outbound.ts';
+import { END_Z, outboundShot, shipZ as outboundZ } from './outbound/outbound.ts';
+import { storyU } from './outbound/outboundTime.ts';
+import { sc07S, sc08S, sc09Pose } from './space/tour.ts';
 import { EARTH as SC06_EARTH, shipZ as sunriseZ, sunriseShot } from './sunrise/sunrise.ts';
 import { ORBIT_EARTH_FROM_SHIP, ascentShot, shipPose } from './ascent/ascent.ts';
-import { JUPITER, SATURN_AHEAD, jupiterShip, jupiterShot } from './jupiter/jupiter.ts';
+import { jupiterShip, jupiterShot } from './jupiter/jupiter.ts';
 import { HOLE_AHEAD, saturnShip, saturnShot } from './saturn/saturn.ts';
 import { GATE, crossingShot, shipZ as crossingZ } from './crossing/crossing.ts';
 import type { Vec3 } from './handoff.ts';
@@ -166,26 +168,27 @@ describe('continuous flight between chapters (handoff.ts)', () => {
     expect(end.fov).toBeCloseTo(start.fov, 6);
   });
 
-  it('SC07 ends on exactly the picture SC08 opens with: ship, camera and Jupiter', () => {
-    const end = picture(shot(outboundShot, 1), new THREE.Vector3(0, 0, END_Z), v(JUPITER_AHEAD));
-    const start = picture(
-      shot(jupiterShot, 0),
-      jupiterShip(0, new THREE.Vector3()),
-      v(JUPITER.position),
-    );
+  // Jupiter and Saturn are the tour's (space/tour.ts): each chapter places them from the ship's
+  // tour distance, so the planet matches at a boundary when the camera, the ship and that distance do
+  it('SC07 ends on exactly the picture SC08 opens with: ship, camera and the tour (Jupiter)', () => {
+    const o = v([0, 0, 0]);
+    const end = picture(shot(outboundShot, 1), new THREE.Vector3(0, 0, END_Z), o);
+    const start = picture(shot(jupiterShot, 0), jupiterShip(0, new THREE.Vector3()), o);
     close(end.look, start.look);
     close(end.ship, start.ship);
-    close(end.planet, start.planet);
     expect(end.fov).toBeCloseTo(start.fov, 6);
+    expect(sc08S(0)).toBeCloseTo(sc07S(storyU(1)), 6);
   });
 
-  it('SC08 ends on exactly the picture SC09 opens with: ship, camera and Saturn', () => {
-    const end = picture(shot(jupiterShot, 1), jupiterShip(1, new THREE.Vector3()), v(SATURN_AHEAD));
-    const start = picture(shot(saturnShot, 0), saturnShip(0, new THREE.Vector3()), v([0, 0, 0]));
+  it('SC08 ends on exactly the picture SC09 opens with: ship, camera and the tour (Saturn)', () => {
+    const o = v([0, 0, 0]);
+    const end = picture(shot(jupiterShot, 1), jupiterShip(1, new THREE.Vector3()), o);
+    const start = picture(shot(saturnShot, 0), saturnShip(0, new THREE.Vector3()), o);
     close(end.look, start.look);
     close(end.ship, start.ship);
-    close(end.planet, start.planet);
     expect(end.fov).toBeCloseTo(start.fov, 6);
+    expect(sc09Pose(0).s).toBeCloseTo(sc08S(1), 6);
+    expect(sc09Pose(0).y).toBe(0);
   });
 
   it('SC09 ends on exactly the picture SC10 opens with: ship, camera and the black hole', () => {

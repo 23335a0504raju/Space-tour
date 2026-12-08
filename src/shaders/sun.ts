@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * The Sun as a body (after Raju's reference, an SDO-style image, 2026-11-25): a deep red-orange
- * photosphere boiling with fine granulation, bright yellow-white activity regions, dark filaments,
- * limb darkening that reddens toward the edge; and a ragged flame fringe with prominences.
+ * The Sun as a body (after Raju's reference, NASA SDO images, 2026-11-25 and 2026-12-08): a bright
+ * orange photosphere boiling with fine granulation, yellow-white activity regions, dark filaments,
+ * a glowing limb, and a ragged gold flame fringe with prominences.
  *
  * The surface is HDR (the bright regions sit above the bloom threshold, so they glow); its motion is
  * ambient (`uTime`, clock seconds), never story state. Low tier: fewer noise octaves.
@@ -59,25 +59,25 @@ export function createSunMaterial(lowCost: boolean): THREE.ShaderMaterial {
         // mostly deep red-orange with dark mottling (AgX turns bright colours white, so everything
         // but the small hot cores stays saturated and below ~1)
         // AgX pulls oranges toward beige: feed it deep, saturated reds so they land fiery orange
-        vec3 deep = vec3(0.13, 0.006, 0.0);
-        vec3 orange = vec3(0.85, 0.11, 0.0);
-        vec3 hot = vec3(1.0, 0.42, 0.03);
+        // (2026-12-08, the SDO photograph again: the disc is bright orange, not red-brown)
+        vec3 deep = vec3(0.42, 0.055, 0.0);
+        vec3 orange = vec3(1.15, 0.25, 0.0);
+        vec3 hot = vec3(1.5, 0.68, 0.1);
         // large structures lead (bright swirls, dark regions); granulation is fine texture on top
         float big = smoothstep(0.32, 0.68, activity * 0.75 + gran * 0.25);
         vec3 col = mix(deep, orange, big);
-        col *= 0.78 + 0.44 * gran;
+        col *= 0.68 + 0.6 * gran;
         // dark lanes and filaments between the active regions
         col *= 1.0 - 0.6 * smoothstep(0.74, 0.95, ridge) * (1.0 - smoothstep(0.58, 0.7, activity));
         // active regions: small, concentrated yellow-orange cores (only these bloom)
         // (fbm rarely passes ~0.75, so the thresholds sit where its peaks really are)
         float flare = smoothstep(0.55, 0.7, activity) * smoothstep(0.35, 0.8, gran);
         col = mix(col, hot * 1.2, flare * 0.85);
-        col += vec3(1.0, 0.7, 0.25) * pow(smoothstep(0.62, 0.76, activity), 2.0) * gran * 2.2;
-        // limb darkening, redder toward the edge, with a thin bright rim
+        col += vec3(1.0, 0.75, 0.3) * pow(smoothstep(0.6, 0.76, activity), 2.0) * gran * 3.0;
+        // the limb glows (as in the SDO images: hot gas seen edge-on), only slightly darker inside it
         float mu = max(dot(normalize(vN), normalize(vV)), 0.0);
-        col *= 0.4 + 0.6 * pow(mu, 0.5);
-        col = mix(col * vec3(1.0, 0.5, 0.25), col, smoothstep(0.0, 0.45, mu));
-        col += vec3(1.0, 0.22, 0.02) * pow(1.0 - mu, 5.0) * 0.9;
+        col *= 0.72 + 0.28 * pow(mu, 0.4);
+        col += vec3(1.3, 0.55, 0.06) * pow(1.0 - mu, 3.0) * 1.1;
         gl_FragColor = vec4(col * 1.1, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -122,8 +122,9 @@ export function createCoronaMaterial(lowCost: boolean, extent: number): THREE.Sh
         flames += prom * exp(-h / 0.22) * (0.5 + 0.7 * fbm(ring * 4.0 + h * 6.0));
         // soft glow beyond
         float glow = exp(-h / 0.3) * 0.16 + exp(-h / 1.4) * 0.03;
-        vec3 fire = mix(vec3(0.95, 0.12, 0.0), vec3(1.0, 0.45, 0.05), clamp(flames * 0.8, 0.0, 1.0));
-        vec3 col = fire * flames * 1.9 + vec3(0.9, 0.18, 0.02) * glow;
+        // gold-orange, as in the SDO image (it was a muddy red)
+        vec3 fire = mix(vec3(1.0, 0.32, 0.02), vec3(1.25, 0.72, 0.14), clamp(flames * 0.8, 0.0, 1.0));
+        vec3 col = fire * flames * 1.9 + vec3(1.0, 0.45, 0.05) * glow;
         float fade = 1.0 - smoothstep(uExtent * 0.8, uExtent, r);
         gl_FragColor = vec4(col * fade, 1.0);
         #include <colorspace_fragment>

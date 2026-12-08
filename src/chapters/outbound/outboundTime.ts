@@ -5,7 +5,12 @@
  * the belt toward Jupiter. `storyU` turns chapter time into the original route's time, so the ship,
  * the planets and the chase camera of the cruise are unchanged.
  */
-export const SECTION = { from: 0.24, to: 0.84 } as const;
+/**
+ * The cruise past the Moon and Mars has the first 45 % (Raju, 2026-12-08: it passed in about one
+ * screen, planets crowding each other); the belt keeps each outpost's share of scroll (SC07 is 7
+ * screens in registry.ts: 0.41 × 7 / 5 ≈ 0.57 screens per outpost, as before).
+ */
+export const SECTION = { from: 0.45, to: 0.86 } as const;
 /** Outposts visited in the belt (five sites; ScaleUp Stories left out, Raju 2026-12-08). */
 export const OUTPOST_COUNT = 5;
 /** Chapter time at which the camera holds on each outpost. */

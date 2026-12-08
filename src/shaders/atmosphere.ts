@@ -193,18 +193,38 @@ export function createCloudMaterial(seed: number, octaves: number): THREE.Shader
       }
       void main() {
         vec2 p = vWorld.xz * 0.006 + vec2(uSeed * 13.1, uSeed * 7.7) + vec2(uTime * 0.004, 0.0);
-        float n = fbm(p);
-        float cover = smoothstep(0.42, 0.72, n);
+        // domain warp: cumulus cells and curled edges instead of plain noise
+        vec2 w = vec2(fbm(p * 0.7 + 3.1), fbm(p * 0.7 + 8.4));
+        vec2 q = p + 0.9 * (w - 0.5);
+        float n = fbm(q);
+        // billows: crisp edges with a thin wispy fringe (Raju, 2026-12-08: clouds looked like mush)
+        float cover = smoothstep(0.45, 0.62, n);
         if (cover < 0.01) discard;
         float camDist = length(vWorld - cameraPosition);
         float horiz = length(vWorld.xz - cameraPosition.xz);
         // near the camera: thin out (no flat wall), far: dissolve into the horizon
         float near = smoothstep(8.0, 70.0, abs(vWorld.y - cameraPosition.y) + camDist * 0.12);
         float far = 1.0 - smoothstep(900.0, 1700.0, horiz);
-        vec3 moon = vec3(0.11, 0.13, 0.19) * (0.6 + 0.5 * n);
+
+        // relief from the density field: each billow is lit by the moon on one side and shadowed on
+        // the other; seen from below the deck shows its dark, flat underside
+        float e = 0.25;
+        float nx = fbm(q + vec2(e, 0.0));
+        float nz = fbm(q + vec2(0.0, e));
+        vec3 nrm = normalize(vec3((n - nx) * 7.0, 1.0, (n - nz) * 7.0));
+        float below = step(cameraPosition.y, vWorld.y);
+        nrm.y *= 1.0 - 2.0 * below;
+        vec3 L = normalize(vec3(-0.35, 0.75, -0.55));
+        float lam = clamp(dot(nrm, L) * 0.6 + 0.4, 0.0, 1.0);
+        float thick = smoothstep(0.5, 0.82, n);
+        vec3 shade = vec3(0.025, 0.032, 0.05);
+        vec3 lit = vec3(0.24, 0.27, 0.35);
+        vec3 col = mix(shade, lit, lam * mix(1.0, 0.32, below) * (0.5 + 0.5 * thick));
+        // silver lining: thin edges let the moonlight through
+        col += vec3(0.1, 0.12, 0.17) * (1.0 - smoothstep(0.0, 0.6, cover)) * mix(0.35, 0.7, below);
         // a local glow around the plume only (it used to wash the whole deck brown)
         float g = uGlow * 500.0 / (500.0 + dot(vWorld - uGlowPos, vWorld - uGlowPos));
-        vec3 col = moon + vec3(1.0, 0.5, 0.2) * g * 0.7;
+        col += vec3(1.0, 0.5, 0.2) * g * 0.7;
         col = mix(col, uHorizon, 1.0 - far);
         gl_FragColor = vec4(col, cover * uOpacity * near * far);
         #include <colorspace_fragment>

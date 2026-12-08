@@ -41,7 +41,10 @@ const fragment = /* glsl */ `
   }
 
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-    outputColor = vec4(inputColor.rgb * lensMask, inputColor.a);
+    // and inside it reads as the horizon does (drawn, black: alpha 1). A sample that hit a painted
+    // cloud kept the cloud's paint mark, and the style pass drew that masked pixel as black paint:
+    // a hard black blob in SC12's painted tunnel mouth.
+    outputColor = vec4(inputColor.rgb * lensMask, mix(1.0, inputColor.a, lensMask));
   }
 `;
 

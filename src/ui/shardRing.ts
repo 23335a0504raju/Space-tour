@@ -371,6 +371,48 @@ export class ShardRing {
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+  /**
+   * The loading counter, 0 to 100, in the bottom-left corner (Raju, 2026-12-08: numbers synced to
+   * the real loading). It is the ring's own shown assembly, drawn on the same canvas in the same
+   * frame, so it moves exactly with the ring, which follows the files' bytes, the scene's build and
+   * its first frames. The worker draws it, so it keeps counting while the page is busy.
+   */
+  drawCounter(assemble: number, alpha: number): void {
+    const { ctx: c, w, h } = this;
+    if (!w || !h || alpha <= 0.001) return;
+    const pct = Math.min(100, Math.max(0, Math.floor(assemble * 100 + 1e-6)));
+    const pad = Math.min(48, Math.max(16, 8 + w * 0.025));
+    const size = Math.round(Math.min(72, Math.max(40, w * 0.045)));
+    const mono = '"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = alpha;
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    const base = h - pad;
+    // the figure, three digits wide so it does not shift as it counts
+    c.font = `500 ${size}px ${mono}`;
+    c.fillStyle = '#e9e7e1';
+    const digits = String(pct).padStart(3, '0');
+    c.fillText(digits, pad, base);
+    const dw = c.measureText(digits).width;
+    c.font = `500 ${Math.round(size * 0.4)}px ${mono}`;
+    c.fillStyle = '#d6a756';
+    c.fillText('%', pad + dw + size * 0.08, base - size * 0.5);
+    // the label above it, and a hairline filling with the count
+    const label = Math.round(Math.max(10, size * 0.18));
+    c.font = `500 ${label}px ${mono}`;
+    c.fillStyle = '#a3a097';
+    c.fillText('LOADING THE JOURNEY', pad, base - size - label * 0.9);
+    const lineY = base + Math.max(6, size * 0.14);
+    const lineW = Math.max(dw + size * 0.6, label * 11);
+    c.fillStyle = 'rgba(233, 231, 225, 0.18)';
+    c.fillRect(pad, lineY, lineW, 1);
+    c.fillStyle = '#d6a756';
+    c.fillRect(pad, lineY, lineW * (pct / 100), 1);
+    c.restore();
+  }
+
   /** Burn progress of spot k (0 before it ignites, 1 when the opening is complete). */
   private spotT(k: number, open: number): number {
     const s = SPOTS[k]!;

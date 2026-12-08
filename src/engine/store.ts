@@ -31,6 +31,9 @@ interface JourneyStore {
    * nothing is drawn: drawing behind the opaque cover only blocked the loader on shader links.
    */
   readonly sceneShown: boolean;
+  /** The autopilot flies the page from card to card (useAutopilot.ts); any input turns it off. */
+  readonly autopilot: boolean;
+  setAutopilot(on: boolean): void;
   setActiveIndex(index: number): void;
   setTier(tier: QualityTier): void;
   setWebgl(status: WebglStatus): void;
@@ -64,4 +67,6 @@ export const useJourneyStore = create<JourneyStore>((set) => ({
   setOpeningWarm: () => set({ openingWarm: true }),
   sceneShown: typeof window !== 'undefined' && window.location.search.includes('gate=off'),
   showScene: () => set({ sceneShown: true }),
+  autopilot: false,
+  setAutopilot: (autopilot) => set({ autopilot }),
 }));

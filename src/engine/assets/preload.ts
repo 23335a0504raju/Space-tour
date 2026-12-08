@@ -33,6 +33,10 @@ export const CRITICAL_ASSETS: readonly string[] = [
  */
 export const JOURNEY_ASSETS: readonly string[] = [
   ...CRITICAL_ASSETS,
+  // the sky of every space chapter (DeepSky bakes it from this photograph; needed from SC05 on, so
+  // first in line). Balanced loads the 4K, the other tiers the 2K.
+  '/assets/textures/milky_way_4k.ktx2',
+  '/assets/textures/milky_way_2k.ktx2',
   // background, in the order the journey meets them
   // ship and space (SC05 launch onwards)
   '/assets/models/helvela.glb',
@@ -84,6 +88,22 @@ export const JOURNEY_ASSETS: readonly string[] = [
   '/assets/projects/referral-bazaar.webp',
   '/assets/projects/scaleup-stories.webp',
   '/assets/projects/outposts.ktx2',
+  // the solar-system tour's planets (REALISM_PLAN step 3; last in line until step 4 wires the
+  // tour and orders them by when they are needed)
+  '/assets/textures/planet_jupiter_2k.ktx2',
+  '/assets/textures/planet_jupiter_4k.ktx2',
+  '/assets/textures/planet_mars_2k.ktx2',
+  '/assets/textures/planet_mars_4k.ktx2',
+  '/assets/textures/planet_mercury_2k.ktx2',
+  '/assets/textures/planet_moon_2k.ktx2',
+  '/assets/textures/planet_moon_4k.ktx2',
+  '/assets/textures/planet_neptune_2k.ktx2',
+  '/assets/textures/planet_pluto_2k.ktx2',
+  '/assets/textures/planet_saturn_2k.ktx2',
+  '/assets/textures/planet_saturn_4k.ktx2',
+  '/assets/textures/planet_saturn_ring.ktx2',
+  '/assets/textures/planet_uranus_2k.ktx2',
+  '/assets/textures/planet_venus_2k.ktx2',
 ];
 
 export interface PreloadProgress {

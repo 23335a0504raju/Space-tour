@@ -27,18 +27,14 @@ import { ContactPanel } from '../../ui/ContactPanel.tsx';
 import { useGsapDrivenFrames } from '../clock.ts';
 import { Director } from '../director/Director.tsx';
 import type { DirectorLinks } from '../director/Director.tsx';
-import {
-  readDeviceSignals,
-  readTierOverride,
-  recommendTier,
-  writeTierOverride,
-} from '../quality/detect.ts';
+import { readDeviceSignals, readTierOverride, recommendTier } from '../quality/detect.ts';
 import { dprForBudget, PIXEL_BUDGET_MP } from '../quality/pixelBudget.ts';
-import type { QualityTier } from '../quality/pixelBudget.ts';
 import { buildTrack, classifyAspect, progressFor } from '../scroll/resolver.ts';
 import { sectionIndexFor, sections } from '../../chapters/sections.ts';
 import { ScrollTrack } from '../scroll/ScrollTrack.tsx';
 import { detentRests } from '../scroll/pacing.ts';
+import { flyTo } from '../scroll/flight.ts';
+import { useAutopilot } from '../scroll/useAutopilot.ts';
 import { usePacedWheel } from '../scroll/usePacedWheel.ts';
 import { useScrollMaster } from '../scroll/useScrollMaster.ts';
 import { preloadJourney } from '../assets/preload.ts';
@@ -401,112 +397,15 @@ function OverlayLayer({ links }: { links: DirectorLinks }) {
 const num = (i: number) => String(i + 1).padStart(2, '0');
 
 /**
- * Story progress under the header (navbar brief, 2026-11-21): chapter number and title, the
- * overall percentage, and a hairline gold fill. The fill and the percentage are written by the
- * Director from the one master progress (no React state, no extra scroll listener); the label
- * changes once per section, so it never flickers.
+ * The current section, for screen readers only: the story runs without on-screen UI (StoryMenu,
+ * 2026-12-08). Changes once per section, never per frame.
  */
-function StoryLine({ links }: { links: DirectorLinks }) {
-  const current = useJourneyStore((s) => sectionIndexFor(s.activeIndex));
-  const section = sections[current];
-  return (
-    <div className={styles.story}>
-      <p className={styles.storyLabel} aria-live="polite">
-        <span className={styles.storyNum}>{num(current)}</span>
-        <span className={styles.storySep} aria-hidden="true">
-          /
-        </span>
-        {section?.label}
-      </p>
-      <span
-        className={styles.storyPct}
-        aria-hidden="true"
-        ref={(el) => {
-          links.progressText = el;
-        }}
-      >
-        0%
-      </span>
-      <div className={styles.storyTrack} aria-hidden="true">
-        <div
-          className={styles.storyFill}
-          ref={(el) => {
-            links.progressBar = el;
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Bottom bar: Flight Plan menu, the progress track with one tick per visitor section, the current
- * section, and previous/next. The fill is written by the Director every frame (no React state);
- * the label changes once per chapter.
- */
-function BottomBar({
-  entered,
-  onJump,
-  onStep,
-}: {
-  entered: boolean;
-  onJump: (id: string) => void;
-  onStep: (dir: 1 | -1) => void;
-}) {
+function StoryLine() {
   const current = useJourneyStore((s) => sectionIndexFor(s.activeIndex));
   return (
-    <div className={styles.bottom}>
-      {/* hidden behind the start gate (its dock owns that corner); the header stays reachable */}
-      {entered && <FlightPlan current={current} onJump={onJump} />}
-      <span className={styles.spacer} />
-      {entered && (
-        <span className={styles.stepper}>
-          <button type="button" aria-label="Previous stop" onClick={() => onStep(-1)}>
-            ←
-          </button>
-          <button type="button" aria-label="Next stop" onClick={() => onStep(1)}>
-            →
-          </button>
-        </span>
-      )}
-    </div>
-  );
-}
-
-function FlightPlan({ current, onJump }: { current: number; onJump: (id: string) => void }) {
-  const tier = useJourneyStore((s) => s.tier);
-  const setTier = useJourneyStore((s) => s.setTier);
-  const choose = (t: QualityTier) => {
-    setTier(t);
-    writeTierOverride(t);
-  };
-  return (
-    <details className={styles.plan}>
-      <summary>Flight plan</summary>
-      <div className={styles.planBody}>
-        <ol>
-          {sections.map((s, i) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                aria-current={i === current ? 'location' : undefined}
-                onClick={() => onJump(s.target)}
-              >
-                <span className={styles.planScene}>{num(i)}</span> {s.label}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <p className={styles.quality}>
-          Graphics{' '}
-          {(['balanced', 'low'] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={tier === t} onClick={() => choose(t)}>
-              {t === 'balanced' ? 'High' : 'Low'}
-            </button>
-          ))}
-        </p>
-      </div>
-    </details>
+    <p className="visually-hidden" aria-live="polite">
+      {num(current)} / {sections[current]?.label}
+    </p>
   );
 }
 
@@ -590,6 +489,7 @@ function JourneyCanvas() {
     return true;
   }, [links]);
   usePacedWheel(!prefersReducedMotion() && entered, restPixels, cardShown);
+  useAutopilot(!prefersReducedMotion() && entered, restPixels, cardShown);
 
   const composerRef = useRef<EffectComposerImpl>(null);
   const tier = useJourneyStore((s) => s.tier);
@@ -626,7 +526,8 @@ function JourneyCanvas() {
   useEffect(() => {
     if (enteredBy !== 'begin' || handoffDone.current) return;
     handoffDone.current = true;
-    if (prefersReducedMotion()) return;
+    // the autopilot flies there itself
+    if (prefersReducedMotion() || useJourneyStore.getState().autopilot) return;
     const meta = chapters.find((c) => c.id === 'sc02-room');
     if (!meta) return;
     const o = { p: master.state.progress };
@@ -670,7 +571,7 @@ function JourneyCanvas() {
     [links, master, enter],
   );
 
-  // ←/→ keys and the bottom bar's buttons step between rest points (native scroll keys still work)
+  // ←/→ keys step between rest points (native scroll keys still work)
   const step = useCallback(
     (dir: 1 | -1) => {
       const rests = chapters.flatMap((c) => c.restPoints.map((r) => progressFor(track, c.id, r)));
@@ -679,11 +580,20 @@ function JourneyCanvas() {
         dir > 0
           ? rests.find((r) => r > p + 0.002)
           : [...rests].reverse().find((r) => r < p - 0.002);
-      if (next !== undefined) master.scrollToProgress(next, !prefersReducedMotion());
-      return next !== undefined;
+      if (next === undefined) return false;
+      // an eased flight (flight.ts); reduced motion goes straight there
+      if (prefersReducedMotion()) master.scrollToProgress(next, false);
+      else flyTo(master.scrollFor(next));
+      return true;
     },
     [track, master],
   );
+
+  // no scrollbar on the journey (base.css); the Mission Brief keeps its own
+  useEffect(() => {
+    document.documentElement.classList.add('no-scrollbar');
+    return () => document.documentElement.classList.remove('no-scrollbar');
+  }, []);
 
   // the quality tier as a document attribute, for tier-gated CSS (panel blur on High only)
   useEffect(() => {
@@ -785,8 +695,7 @@ function JourneyCanvas() {
       </div>
       <OverlayLayer links={links} />
       <div ref={fadeRef} className={styles.jumpFade} aria-hidden="true" />
-      <StoryLine links={links} />
-      <BottomBar entered={entered} onJump={jump} onStep={step} />
+      <StoryLine />
 
       {reducedNotice && (
         <div className={styles.notice} role="status">

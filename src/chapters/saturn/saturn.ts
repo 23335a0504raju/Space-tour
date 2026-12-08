@@ -6,9 +6,9 @@ import { GATE } from '../crossing/crossing.ts';
 import type { Vec3 } from '../handoff.ts';
 
 /**
- * SC09 Saturn story data (no React; unit-tested). The planet sits at the origin, the ring plane is
- * XZ (tilted slightly), the Sun is behind the planet, so the whole scene is backlit. Band
- * highlights and the camera are pure functions of story time t.
+ * SC09 Saturn story data (no React; unit-tested). Band highlights and the camera are pure functions
+ * of story time t. `SATURN` and `SUN` are the old local system's, still drawn by SC10's look back
+ * (SolarSystem.tsx); SC09 itself shows the tour's Saturn.
  */
 export const SATURN = { radius: 40, ringInner: 54, ringOuter: 112, tilt: 0.1 } as const;
 /** Direction to the Sun: behind and a little above the planet, as seen from the camera. */
@@ -30,14 +30,20 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 /** Highlight level 0..1 of band `i`: they light one after another and all stay lit at the rest point. */
 export const bandLevel = (i: number, t: number) => ease(clamp01((t - (0.14 + i * 0.1)) / 0.1));
 
+/**
+ * Camera offsets from the ship (REALISM_PLAN step 4b): Saturn is the tour's, ahead-left and below
+ * (space/tour.ts). The ship arrives level with the ring plane (a thin line across the planet), then
+ * climbs above it so the rings open; at the rest point the camera aims left of Saturn so the planet
+ * and its lit bands sit on the right of the frame, clear of the card on the left.
+ */
 const keys: ShotKey[] = [
-  // edge-on from far away: a thin line across the planet
-  { t: 0, position: [0, 1.5, 270], target: [0, 0, 0], fov: 38 },
-  // the camera rises and the rings open up
-  { t: 0.45, position: [34, 42, 215], target: [-8, 0, 0], fov: 40 },
-  // rest point: the whole ring system open, planet on the right of the left-hand panel
-  { t: 0.75, position: [60, 92, 150], target: [-24, -4, 0], fov: 44 },
-  { t: 1, position: [72, 118, 112], target: [-24, -6, 0], fov: 46 },
+  { t: 0, ...CHASE_08_09 },
+  // edge-on, far ahead-left
+  { t: 0.3, position: [16, 10, 70], target: [-135, -69, -261], fov: 40 },
+  { t: 0.55, position: [30, 20, 58], target: [-190, -150, -170], fov: 46 },
+  // rest: rings open below-left, framed on the right
+  { t: 0.75, position: [40, 25, 45], target: [-237, -201, -69], fov: 50 },
+  { t: 1, position: [42, 26, 44], target: [-230, -190, -90], fov: 50 },
 ];
 
 /**
@@ -64,8 +70,10 @@ const ship = new THREE.Vector3();
 const chase = createShotState();
 export function saturnShot(t: number, out: ShotState): void {
   sampleKeys(keys, t, out);
-  // the opening chases the ship (as SC08 ended), then hands over to the keys
   saturnShip(t, ship);
+  out.position.add(ship);
+  out.target.add(ship);
+  // the opening chases the ship (as SC08 ended), then hands over to the keys
   const w = 1 - smooth((t - 0.04) / 0.2);
   if (w > 0) {
     chaseShot(ship, CHASE_08_09, chase);

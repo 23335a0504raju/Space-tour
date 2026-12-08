@@ -10,6 +10,9 @@ const APPROACH = 2.4;
  * toward that stage's ceiling at this rate (fraction per second), so it never sits still waiting.
  */
 const CREEP_RATE = 0.035;
+/** The loading counter stays at 100 this long, then fades out over COUNTER_FADE_MS. */
+const COUNTER_HOLD_MS = 350;
+const COUNTER_FADE_MS = 450;
 /** Longest frame the easing will integrate (a stall must not make the ring jump). */
 const MAX_DT_MS = 50;
 
@@ -30,6 +33,8 @@ export class RingLoop {
   private creep = 0;
   private last = -1;
   private reported = -1;
+  /** When the counter reached 100 (ms), for its fade; -1 before. */
+  private fullAt = -1;
 
   private readonly reduced: boolean;
   /** told the shown assembly as it changes (the page fades the title in with it) */
@@ -99,6 +104,11 @@ export class RingLoop {
       this.report(s.assemble);
     }
     this.ring.draw(s, this.reduced ? 0 : now / 1000);
+    // the counter: shown while loading, held a moment at 100, gone before the title's buttons rise
+    if (s.assemble >= 1 && this.fullAt < 0) this.fullAt = now;
+    const held = this.fullAt < 0 ? 0 : now - this.fullAt;
+    const fade = 1 - Math.min(1, Math.max(0, (held - COUNTER_HOLD_MS) / COUNTER_FADE_MS));
+    if (s.open <= 0) this.ring.drawCounter(s.assemble, fade);
   }
 }
 

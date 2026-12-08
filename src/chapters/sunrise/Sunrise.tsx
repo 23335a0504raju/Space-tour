@@ -82,8 +82,11 @@ function streakTexture() {
   });
 }
 
-/** The Sun's radius at SUN_DISTANCE (about 4 degrees across, as large as the look back's). */
-const SUN_RADIUS = 52;
+/**
+ * The Sun's radius at SUN_DISTANCE: about 8 degrees across (Raju, 2026-12-08: "the sun also needs to
+ * change its size"; it was 4 degrees and read as a small red ball).
+ */
+const SUN_RADIUS = 105;
 
 function SunriseScene({ id, frame }: ChapterSceneProps) {
   const gl = useThree((s) => s.gl);

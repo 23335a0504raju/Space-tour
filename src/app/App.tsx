@@ -6,6 +6,7 @@ import { useJourneyStore } from '../engine/store.ts';
 import { ContactPanel } from '../ui/ContactPanel.tsx';
 import { ProjectBay } from '../ui/ProjectBay.tsx';
 import { StartGate } from '../ui/StartGate.tsx';
+import { StoryMenu } from '../ui/StoryMenu.tsx';
 import { FactText, shouldShow } from '../ui/FactText.tsx';
 import styles from './App.module.css';
 
@@ -72,7 +73,10 @@ export function App() {
   // discrete: changes once per chapter, never per frame
   const active = useJourneyStore((s) => sections[sectionIndexFor(s.activeIndex)]?.header ?? null);
   const { group: navGroup, bar: navBar } = useIndicator(active);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [phoneMenu, setMenuOpen] = useState(false);
+  // once the mission has started the screen is the story's: only the menu icon stays (StoryMenu)
+  const story = useJourneyStore((s) => s.entered);
+  const menuOpen = phoneMenu && !story;
   // the phone menu: Escape closes it; the page does not scroll behind it
   useEffect(() => {
     if (!menuOpen) return;
@@ -87,12 +91,16 @@ export function App() {
 
   return (
     <>
-      <header className={styles.bar} data-menu={menuOpen || undefined}>
+      <header
+        className={styles.bar}
+        data-menu={menuOpen || undefined}
+        data-story={story || undefined}
+      >
         {/* Inside the header landmark (axe: region); it links to another page, so it is not an in-page skip link. */}
         <a className="skip-link" href="/brief/">
           Skip to Mission Brief
         </a>
-        <h1 className={styles.identity}>
+        <h1 className={story ? 'visually-hidden' : styles.identity}>
           <span className={styles.name}>
             <FactText fact={identity.name}>{brand}</FactText>
             <span className={styles.dot} aria-hidden="true">
@@ -104,71 +112,77 @@ export function App() {
             <FactText fact={identity.shortRole} />
           </span>
         </h1>
-        <button
-          ref={menuToggleRef}
-          type="button"
-          className={styles.menuToggle}
-          aria-expanded={menuOpen}
-          aria-controls="primary-nav"
-          onClick={() => setMenuOpen((o) => !o)}
-        >
-          <span className="visually-hidden">{menuOpen ? 'Close menu' : 'Menu'}</span>
-          <span className={styles.burger} aria-hidden="true" />
-        </button>
-        <nav aria-label="Primary" id="primary-nav" className={styles.nav}>
-          <div className={styles.links} ref={navGroup}>
-            <span className={styles.indicator} ref={navBar} aria-hidden="true" />
-            {NAV.map(({ item, label, brief }) => {
-              const target = headerTarget(item);
-              const current = active === item ? ('location' as const) : undefined;
-              return navigate && target ? (
+        {story ? (
+          <StoryMenu />
+        ) : (
+          <>
+            <button
+              ref={menuToggleRef}
+              type="button"
+              className={styles.menuToggle}
+              aria-expanded={menuOpen}
+              aria-controls="primary-nav"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <span className="visually-hidden">{menuOpen ? 'Close menu' : 'Menu'}</span>
+              <span className={styles.burger} aria-hidden="true" />
+            </button>
+            <nav aria-label="Primary" id="primary-nav" className={styles.nav}>
+              <div className={styles.links} ref={navGroup}>
+                <span className={styles.indicator} ref={navBar} aria-hidden="true" />
+                {NAV.map(({ item, label, brief }) => {
+                  const target = headerTarget(item);
+                  const current = active === item ? ('location' as const) : undefined;
+                  return navigate && target ? (
+                    <button
+                      key={item}
+                      type="button"
+                      data-item={item}
+                      aria-current={current}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        navigate(target);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    <a key={item} href={brief} data-item={item} aria-current={current}>
+                      {label}
+                    </a>
+                  );
+                })}
                 <button
-                  key={item}
                   type="button"
-                  data-item={item}
-                  aria-current={current}
+                  data-item="contact"
+                  aria-current={active === 'contact' ? 'location' : undefined}
                   onClick={() => {
                     setMenuOpen(false);
-                    navigate(target);
+                    // the journey's own ending (the SC13 contact card); the sheet only without the journey
+                    if (navigate) navigate(CONTACT_CHAPTER);
+                    else dialogRef.current?.showModal();
                   }}
                 >
-                  {label}
+                  Contact
                 </button>
-              ) : (
-                <a key={item} href={brief} data-item={item} aria-current={current}>
-                  {label}
+              </div>
+              <div className={styles.end}>
+                {shouldShow(contact.resumeUrl) && (
+                  <a className={styles.pill} href={contact.resumeUrl.value} download>
+                    <FactText fact={contact.resumeUrl}>Resume</FactText>
+                  </a>
+                )}
+                {/* the Resume pill's place until the resume link exists (Q5) */}
+                <a
+                  className={shouldShow(contact.resumeUrl) ? styles.quiet : styles.pill}
+                  href="/brief/"
+                >
+                  Mission Brief
                 </a>
-              );
-            })}
-            <button
-              type="button"
-              data-item="contact"
-              aria-current={active === 'contact' ? 'location' : undefined}
-              onClick={() => {
-                setMenuOpen(false);
-                // the journey's own ending (the SC13 contact card); the sheet only without the journey
-                if (navigate) navigate(CONTACT_CHAPTER);
-                else dialogRef.current?.showModal();
-              }}
-            >
-              Contact
-            </button>
-          </div>
-          <div className={styles.end}>
-            {shouldShow(contact.resumeUrl) && (
-              <a className={styles.pill} href={contact.resumeUrl.value} download>
-                <FactText fact={contact.resumeUrl}>Resume</FactText>
-              </a>
-            )}
-            {/* the Resume pill's place until the resume link exists (Q5) */}
-            <a
-              className={shouldShow(contact.resumeUrl) ? styles.quiet : styles.pill}
-              href="/brief/"
-            >
-              Mission Brief
-            </a>
-          </div>
-        </nav>
+              </div>
+            </nav>
+          </>
+        )}
       </header>
 
       <Suspense fallback={<main aria-busy="true" aria-label="Loading the journey" />}>

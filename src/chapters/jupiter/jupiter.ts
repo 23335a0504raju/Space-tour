@@ -7,20 +7,29 @@ import {
   CHASE_08_09,
   LIGHT_07,
   blendShot,
-  carry,
   chaseShot,
   run,
   smooth,
 } from '../handoff.ts';
 import type { Vec3 } from '../handoff.ts';
-import { SHIP_START as SATURN_SHIP_START } from '../saturn/saturn.ts';
+import { jupiterFromPark } from '../space/tour.ts';
 
 /**
  * SC08 Jupiter story data (no React; unit-tested). The three installations hold still in the
  * chapter's local frame; the camera visits each at the rest points 0.25 / 0.5 / 0.75 (the overlay
  * panel sits on the opposite side of the frame from the station: right, left, right).
  */
-export const JUPITER = { radius: 230, position: [170, -190, -400] as const } as const;
+/**
+ * Jupiter itself is the tour's (space/tour.ts): ahead-left, about 15° across, while the ship parks.
+ * The stations' orbits are drawn round this point instead: 600 m from the parked ship toward
+ * Jupiter's centre, so from the camera the arcs circle the planet.
+ */
+export const JUPITER = {
+  position: (() => {
+    const d = jupiterFromPark(new THREE.Vector3());
+    return [-40 + d.x * 600, -8 + d.y * 600, 40 + d.z * 600] as const;
+  })(),
+} as const;
 /** The Sun as SC07 has it, so Jupiter is lit the same on both sides of the boundary. */
 export const SUN = LIGHT_07.direction;
 
@@ -38,10 +47,6 @@ export function jupiterShip(t: number, out: THREE.Vector3): THREE.Vector3 {
   if (t < LEAVE) return out.set(...SHIP_PARK);
   return run(SHIP_PARK, SHIP_EXIT, (t - LEAVE) / (1 - LEAVE), 'in', out);
 }
-/** SC09's Saturn (at its own origin) carried into this frame: ahead of the ship as it leaves. */
-export const SATURN_AHEAD: Vec3 = carry(SHIP_EXIT, [0, 0, 0], SATURN_SHIP_START);
-/** Saturn is there only for the way out (from the end of the last installation, still out of shot). */
-export const SATURN_FROM = 0.8;
 
 export type StationKind = 'traffic' | 'documents' | 'vault';
 export const STATIONS: ReadonlyArray<{

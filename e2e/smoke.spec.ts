@@ -22,7 +22,11 @@ test.describe('P0 smoke', () => {
     await page.goto('/?gate=off');
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await openNav(page);
-    await page.getByRole('button', { name: 'Contact' }).click();
+    // the drawer's flight plan also lists "Contact": take the section link
+    await page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('button', { name: 'Contact' })
+      .click();
     const card = page.locator('section[aria-label="Contact"]:not([aria-hidden="true"])');
     await expect(card).toBeVisible({ timeout: 10_000 });
     await expect(card.getByRole('button', { name: 'Copy email' })).toBeVisible();

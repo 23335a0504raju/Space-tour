@@ -43,12 +43,12 @@ export const starFragment = /* glsl */ `
     // soft round core with a faint halo
     float core = exp(-r * r * 9.0);
     float halo = exp(-r * 3.5) * 0.25;
-    // the brightest stars get thin diffraction spikes (lens look of the references)
+    // only the very brightest get faint, thin diffraction spikes (a real lens, not a game sparkle)
     float spikes = 0.0;
-    if (vSize > 9.0) {
-      float sx = exp(-abs(c.y) * vSize * 1.6) * (1.0 - abs(c.x) * 2.0);
-      float sy = exp(-abs(c.x) * vSize * 1.6) * (1.0 - abs(c.y) * 2.0);
-      spikes = max(sx, sy) * 0.9;
+    if (vSize > 7.0) {
+      float sx = exp(-abs(c.y) * vSize * 2.2) * (1.0 - abs(c.x) * 2.0);
+      float sy = exp(-abs(c.x) * vSize * 2.2) * (1.0 - abs(c.y) * 2.0);
+      spikes = max(sx, sy) * 0.35;
     }
     float a = core + halo + spikes;
     if (a < 0.01) discard;
@@ -96,12 +96,13 @@ export function Starfield({
     const positions = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const colors = new Float32Array(count * 3);
+    // real star colours are pale: mostly white and blue-white, a few faintly yellow or orange
     const tints = [
-      new THREE.Color('#9fb8ff'),
-      new THREE.Color('#d6e0ff'),
-      new THREE.Color('#fff4e8'),
-      new THREE.Color('#ffd9a0'),
-      new THREE.Color('#ffb48a'),
+      new THREE.Color('#cad7ff'),
+      new THREE.Color('#e4eaff'),
+      new THREE.Color('#f4f4f4'),
+      new THREE.Color('#fff3df'),
+      new THREE.Color('#ffe2c2'),
     ];
     const v = new THREE.Vector3();
     for (let i = 0; i < count; i += 1) {
@@ -116,7 +117,8 @@ export function Starfield({
       }
       positions.set([v.x * radius, v.y * radius, v.z * radius], i * 3);
       const m = Math.pow(rand(), 9); // steep: most faint, a handful very bright
-      sizes[i] = 1.4 + m * 14;
+      // small points (the photograph carries the Milky Way's own stars; big sprites read as a game)
+      sizes[i] = 1.1 + m * 7;
       const c = tints[Math.floor(rand() * tints.length)] ?? tints[1]!;
       const k = 0.45 + 0.55 * Math.min(1, m * 3 + rand() * 0.5);
       colors.set([c.r * k, c.g * k, c.b * k], i * 3);

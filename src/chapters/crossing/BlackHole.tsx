@@ -32,13 +32,25 @@ interface Props {
   /** Horizon radius as a function of the chapter's t (it grows as the story approaches). */
   readonly radiusAt?: (t: number) => number;
   readonly tunnel: { readonly start: number; readonly end: number; readonly radius: number };
+  /** How much of the fall's tunnel wall is left (0..1) at chapter time t; default all of it. */
+  readonly wallAt?: (t: number) => number;
   /** Disk ignition 0..1 as a function of the chapter's local t. */
   readonly open: (t: number) => number;
   /** Multiplier for the flow of light in the fall. */
   readonly flow?: number;
 }
 
-export function BlackHole({ id, frame, z, radius, radiusAt, tunnel, open, flow = 1 }: Props) {
+export function BlackHole({
+  id,
+  frame,
+  z,
+  radius,
+  radiusAt,
+  tunnel,
+  open,
+  flow = 1,
+  wallAt,
+}: Props) {
   const low = useJourneyStore((s) => s.tier !== 'balanced');
   const hole = useMemo(() => createBlackHoleMaterial(low), [low]);
   const fall = useMemo(() => createFallMaterial(), []);
@@ -60,7 +72,8 @@ export function BlackHole({ id, frame, z, radius, radiusAt, tunnel, open, flow =
       // Swallowing is a cross-fade: while the horizon covers the view (d between 0.2 and 1.0 of its
       // radius) the hole quad fades out and the fall fades in, so there is never a black gap.
       const swallow = smoothstep(0.2 * R, R, d);
-      const reveal = cz > z ? 1 - swallow : 1 - smoothstep(0.85, 1, (z - cz) / length);
+      const inside = cz > z ? 1 - swallow : 1 - smoothstep(0.85, 1, (z - cz) / length);
+      const reveal = inside * (wallAt ? wallAt(frame.t) : 1);
       hole.uniforms['uFade']!.value = cz > z ? swallow : 0;
       if (quad.current) {
         quad.current.quaternion.copy(camera.quaternion);

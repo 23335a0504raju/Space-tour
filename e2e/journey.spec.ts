@@ -196,14 +196,18 @@ test('journey: flight plan jumps straight to a chapter', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?gate=off');
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
-  await page.getByText('Flight plan').click();
-  await page.getByRole('button', { name: /Stack/ }).click();
+  // the story's only control: the menu icon opens the side drawer with the flight plan
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await expect(menu.getByRole('heading', { name: 'Flight plan' })).toBeVisible();
+  await menu.getByRole('button', { name: /Stack/ }).click();
+  await expect(menu).toBeHidden();
   await page.waitForTimeout(SETTLE_MS);
   await expect(panel(page, 'Technology stack')).toBeVisible();
-  // visitor-facing section label (internal SC codes are no longer shown)
+  // visitor-facing section label, announced to screen readers (internal SC codes are not shown)
   await expect(
     page.locator('p[aria-live="polite"]').filter({ hasText: /05\s*\/\s*Tech Stack/ }),
-  ).toBeVisible();
+  ).toBeAttached();
   expect(errors).toEqual([]);
 });
 

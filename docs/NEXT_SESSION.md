@@ -1,5 +1,8 @@
 # Next session: full context and tasks (updated 2026-12-08)
 
+> **Current work: `docs/REALISM_PLAN.md`** (real solar system tour replacing SC07–SC10, then the black hole
+> and the Milky Way). Do its steps in order, one per session; update its status table as each one lands.
+
 ## How to work with Raju (rules he has set)
 - Read `CLAUDE.md` first. Load the matching `.claude/skills/` skill (r3f-scenes, cinematic-ui, scroll-cinematics,
   asset-pipeline, webgl-performance) before 3D, UI, timeline, asset or performance work.
@@ -184,13 +187,38 @@
   (`Belt.tsx` `createRockMaterial`). Outpost asteroids are larger (r 3.8-4.3) and squashed differently, with the
   projector standing on top; thicker mast.
 
+## Done (2026-12-08, autopilot, scrollbar, SC10/SC12 faults)
+- **Autopilot** (Raju: "auto scroll button to move properly at start"): `engine/scroll/autopilot.ts` (pure,
+  tested) and `useAutopilot.ts`. It writes the page's scroll on the GSAP ticker: cruise 0.42 vh/s, eased out of
+  and into each card, waits until the card has fully appeared, 4 s to read, then on; stops at the end. Any
+  wheel, touch, key or click elsewhere hands control back. Buttons: "Autopilot" on the start gate (enters and
+  flies; the Begin hand-off tween is skipped) and in the bottom bar (toggle, accent while on). Hidden for reduced
+  motion.
+- **Eased travel between cards** (Raju: "taking long to move ... ease in/out, not linear"): one flight
+  (`engine/scroll/flight.ts`, cubic ease in-out, 0.9 s + 0.55 s per square root of screens, at most 3 s) for
+  the autopilot's legs, the bottom bar's ← → and a **Next** button on every card (not the contact card, not
+  the world titles; inside `.fit`, so it scales with the card). The autopilot is now ~6 s per card (4 s read).
+- **Loading counter 000-100 %** in the gate's bottom-left (`shardRing.ts` `drawCounter`): it is the ring's own
+  shown assembly, drawn in the worker in the same frame, so it moves with the ring (bytes of the first scenes'
+  files, then the build, then the first smooth frames) and keeps counting while the page is busy. Holds at 100
+  for 0.35 s and fades before the title's buttons rise.
+- **No scrollbar** on the journey (`html.no-scrollbar`, set by Journey; the Mission Brief keeps its own).
+- **SC10 corner fold:** the fall's tunnel wall, inked grey, was still drawn as the camera left the tunnel; it
+  now fades with the space sky (`BlackHole` `wallAt`, `spaceSkyAt`).
+- **SC12 black blob:** inside the Einstein ring the lens blackened the colour but kept the sample's alpha, so a
+  lensed painted cloud was drawn as black paint. Masked pixels now read as the horizon (alpha 1, `lens.ts`).
+- `measure-freezes` pauses every 8 notches (an unbroken stream spends its fling budget and stalls) and waits for
+  the opening's warm-up. Clean Balanced run: 0.1 s in hitches, Low 0.2 s; other runs 0.7-1.1 s of scattered
+  100-150 ms GPU-side hitches, none over 250 ms.
+
 ## Remaining tasks, in order
-1. Review the line art (ink from depth) in SC10-SC12 with Raju.
+1. Review the line art (ink from depth) in SC10-SC12 with Raju (frames shown 2026-12-08; he asked only for the
+   corner fold and the black blob, both fixed).
 2. The farm on Low still uses the simplified copy (thin trees and ridges): a better low variant if it matters.
 3. Dev-only console warning `glGetProgramiv: Program object expected` after a cold jump into SC11: no JS-side query
    of a deleted program exists, and adding synchronous `getError` probes makes it vanish, so it is a timing quirk
    inside the browser's GL layer. Not seen to affect anything; left as is.
-4. Entry hitches are now small (worst 67 ms, headless Balanced run): re-measure after adding models.
+4. Entry hitches: re-measured 2026-12-08 after the outposts and launch pad (see above); re-measure after adding models.
 
 ## Parked until the end (content, mobile)
 - Content: Spotmies end date (LinkedIn "Present" vs resume "Jun 2026"); Sports Paramount spelling; Spotmies project

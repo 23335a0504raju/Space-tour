@@ -3,19 +3,20 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
+import { getKTX2Loader } from '../../engine/assets/loaders.ts';
 import { useJourneyStore } from '../../engine/store.ts';
 
 /**
- * The deep sky behind every space chapter (review 2026-11-21: "space should look like the reference
- * images, not plain"): the Milky Way band with a warm core and dark dust lanes, purple / blue /
- * magenta nebula clouds, and fine star dust. Procedural (0 bytes, no licence), and *baked once* into
- * an equirectangular texture the first time a space chapter mounts, so it costs one textured sphere
- * per frame. Sharp stars are drawn separately on top (Starfield), since a baked texel is magnified
- * about 2.5x on screen.
+ * The deep sky behind every space chapter: a photograph of the whole sky (Raju, 2026-12-08: the
+ * procedural nebulae looked fictional). The Milky Way star map is re-projected onto the flight's
+ * galaxy frame (GALAXY, skyFrame.ts) and *baked once* into an equirectangular texture the first time a
+ * space chapter mounts, so every chapter keeps its framing of the band and it costs one textured
+ * sphere per frame. Sharp stars are drawn separately on top (Starfield), since a baked texel is
+ * magnified about 2.5x on screen.
  *
  * The texture is shared by every chapter and lives for the session (one allocation: 32 MB on the
  * Balanced tier at 4096 x 2048, 8 MB otherwise). It is stored sRGB-encoded in 8 bits (less banding in
- * the darks than linear 8-bit) and decoded in the sky shader.
+ * the darks than linear 8-bit) and decoded in the sky shader. The photograph is freed after the bake.
  */
 
 /** Galactic plane normal and core direction (world). Shared with Starfield's star density. */
@@ -33,33 +34,10 @@ const bakeVertex = /* glsl */ `
 const bakeFragment = /* glsl */ `
   precision highp float;
   varying vec2 vUv;
+  uniform sampler2D uSrc;
   uniform vec3 uN;
   uniform vec3 uCore;
-
-  float hash3(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-  }
-  float noise3(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-      mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
-      f.z);
-  }
-  float fbm(vec3 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 7; i++) { v += a * noise3(p); p = p * 2.03 + vec3(1.7, 9.2, 4.1); a *= 0.5; }
-    return v;
-  }
-  float ridged(vec3 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 6; i++) { v += a * (1.0 - abs(noise3(p) * 2.0 - 1.0)); p = p * 2.1 + vec3(3.1, 0.7, 5.3); a *= 0.5; }
-    return v;
-  }
+  uniform float uExposure;
 
   void main() {
     // equirectangular texel -> world direction (matches SphereGeometry's UV layout)
@@ -67,53 +45,24 @@ const bakeFragment = /* glsl */ `
     float theta = (1.0 - vUv.y) * 3.1415927;
     vec3 d = vec3(-cos(phi) * sin(theta), cos(theta), sin(phi) * sin(theta));
 
-    // domain-warped coordinates: nebulae curl instead of looking like plain noise
-    vec3 q = d * 2.2;
-    vec3 w = vec3(fbm(q + 1.3), fbm(q + 7.9), fbm(q + 4.4));
-    vec3 p = q + 1.6 * w;
+    // world direction -> galactic latitude / longitude (the photograph's own frame: galactic plane
+    // along its equator, the core at its centre, north up)
+    vec3 gx = normalize(uCore - uN * dot(uCore, uN));
+    vec3 gy = cross(uN, gx);
+    float b = asin(clamp(dot(d, uN), -1.0, 1.0));
+    float l = atan(dot(d, gy), dot(d, gx));
+    vec2 uv = vec2(fract(0.5 - l / 6.2831853), 0.5 - b / 3.1415927);
+    // lod 0: across the longitude seam the derivatives jump and would pick a blurry mip (a seam line)
+    vec3 c = textureLod(uSrc, uv, 0.0).rgb;
+    c = pow(c, vec3(2.2)); // sRGB-encoded source -> linear
 
-    // the galactic band: its width breathes along its length
-    float b = dot(d, uN);
-    float width = 0.16 + 0.1 * fbm(d * 3.0 + 11.0);
-    float band = exp(-b * b / (width * width));
-    float core = exp(-pow(acos(clamp(dot(d, uCore), -1.0, 1.0)) / 0.32, 2.0));
+    // the photograph is a faithful, dim exposure: lift it, keep the black sky black (a small toe
+    // removes the grey veil the lift would add), and warm the core the way long exposures show it
+    c = max(c * uExposure - 0.0015, 0.0);
+    float core = exp(-pow(acos(clamp(dot(d, uCore), -1.0, 1.0)) / 0.45, 2.0));
+    c *= mix(vec3(1.0), vec3(1.22, 1.02, 0.8), core);
 
-    // nebula clouds: strongest in the band, with a few large clouds well away from it
-    float n = fbm(p * 1.4);
-    float clouds = smoothstep(0.5, 0.88, n);
-    float far = smoothstep(0.68, 0.95, fbm(d * 1.3 + 31.0)) * 0.35;
-    float neb = clouds * (band * 0.95 + far);
-
-    // dark dust lanes cut through the bright band
-    float lanes = smoothstep(0.5, 0.85, ridged(d * 5.5 + w * 1.4)) * band;
-
-    vec3 deep = vec3(0.0025, 0.003, 0.009);
-    vec3 blue = vec3(0.08, 0.2, 0.75);
-    vec3 violet = vec3(0.34, 0.16, 0.58);
-    vec3 magenta = vec3(0.75, 0.18, 0.5);
-    vec3 warm = vec3(1.0, 0.72, 0.46);
-
-    float hue = fbm(p * 0.8 + 21.0);
-    vec3 nebCol = mix(blue, violet, smoothstep(0.35, 0.6, hue));
-    nebCol = mix(nebCol, magenta, smoothstep(0.58, 0.78, hue) * 0.8);
-
-    vec3 col = deep;
-    // diffuse unresolved starlight of the band, warm toward the core
-    // the band's unresolved starlight: cool violet-blue, warm only at the core
-    float grain = fbm(p * 3.0);
-    col += mix(vec3(0.13, 0.12, 0.3), warm * 0.5, core) * band * band * (0.15 + 0.85 * grain * grain) * 0.55;
-    col += warm * core * core * band * 0.7 * (0.4 + 0.6 * n);
-    col += nebCol * neb * neb * 1.6;
-    col *= 1.0 - lanes * 0.92;
-
-    // fine star dust: denser in the band (texel-sized points, the sharp stars are separate)
-    vec3 cell = floor(d * 900.0);
-    float h = hash3(cell);
-    float dens = 0.985 - band * 0.03;
-    col += vec3(0.85, 0.88, 1.0) * smoothstep(dens, 1.0, h) * (0.25 + 0.75 * band) * 0.55;
-
-    col = max(col, 0.0);
-    gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+    gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
   }
 `;
 
@@ -136,6 +85,17 @@ const skyVertex = /* glsl */ `
   void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 
+/**
+ * The sky is a photograph (Raju, 2026-12-08: "the sky needs to look realistic"): Solar System Scope's
+ * 8K star map (CC BY 4.0, A064), re-projected onto the flight's galaxy frame. UASTC (fetch-nasa.ts).
+ */
+const SKY_SRC = {
+  hi: '/assets/textures/milky_way_4k.ktx2',
+  lo: '/assets/textures/milky_way_2k.ktx2',
+} as const;
+/** Linear gain on the photograph (its own exposure is very dim). */
+const SKY_EXPOSURE = 2.6;
+
 const baked = new Map<number, THREE.Texture>();
 
 /** Horizontal bands the bake is split into, one per tick (no single long GPU stall). */
@@ -153,6 +113,7 @@ const BAKE_BANDS = 8;
 export function bakeSky(gl: THREE.WebGLRenderer, width: number): THREE.Texture {
   const hit = baked.get(width);
   if (hit) return hit;
+  const src = getKTX2Loader(gl).loadAsync(width > 2048 ? SKY_SRC.hi : SKY_SRC.lo);
   const rt = new THREE.WebGLRenderTarget(width, width / 2, {
     depthBuffer: false,
     generateMipmaps: false,
@@ -163,7 +124,12 @@ export function bakeSky(gl: THREE.WebGLRenderer, width: number): THREE.Texture {
   const mat = new THREE.ShaderMaterial({
     vertexShader: bakeVertex,
     fragmentShader: bakeFragment,
-    uniforms: { uN: { value: GALAXY.normal }, uCore: { value: GALAXY.core } },
+    uniforms: {
+      uSrc: { value: null as THREE.Texture | null },
+      uN: { value: GALAXY.normal },
+      uCore: { value: GALAXY.core },
+      uExposure: { value: SKY_EXPOSURE },
+    },
     depthTest: false,
     depthWrite: false,
   });
@@ -187,13 +153,25 @@ export function bakeSky(gl: THREE.WebGLRenderer, width: number): THREE.Texture {
     gsap.ticker.remove(step);
     quad.geometry.dispose();
     mat.dispose();
+    // the photograph is only the bake's source: free it (the baked target is what the sky draws)
+    mat.uniforms['uSrc']!.value?.dispose();
   };
-  // compile for the bake target (its encoding is part of the program), off the main thread
-  const prev = gl.getRenderTarget();
-  gl.setRenderTarget(rt);
-  const compiled = gl.compileAsync(scene, cam);
-  gl.setRenderTarget(prev);
-  void compiled.catch(() => undefined).then(() => gsap.ticker.add(step));
+  // download the photograph, then compile for the bake target (its encoding is part of the
+  // program) off the main thread, then bake one band per tick
+  void src
+    .then((tex) => {
+      tex.colorSpace = THREE.NoColorSpace; // decoded by hand in the shader (pow 2.2)
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      mat.uniforms['uSrc']!.value = tex;
+      const prev = gl.getRenderTarget();
+      gl.setRenderTarget(rt);
+      const compiled = gl.compileAsync(scene, cam);
+      gl.setRenderTarget(prev);
+      return compiled.catch(() => undefined);
+    })
+    .then(() => gsap.ticker.add(step))
+    .catch((e: unknown) => console.error('deep sky: the Milky Way photograph did not load', e));
   baked.set(width, rt.texture);
   return rt.texture;
 }

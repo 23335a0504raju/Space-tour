@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createShotState } from '../../engine/camera/shots.ts';
-import { BELT, END_Z, MARS, MOON, TRAVEL, outboundShot, routeZ, shipZ } from './outbound.ts';
+import { BELT, END_Z, TRAVEL, outboundShot, routeZ, shipZ } from './outbound.ts';
+import { BELT_S, SC07_PASS, sc07S } from '../space/tour.ts';
+import { tourDistance } from '../space/scale.ts';
 import { OUTPOST_STOPS, SC07_DWELL, SECTION, storyU } from './outboundTime.ts';
 import { OUTPOSTS, outpostShot, tourWeight } from './outposts.ts';
 
@@ -14,10 +16,12 @@ describe('SC07 outbound maths', () => {
     expect(END_Z).toBeLessThan(BELT.centre[2] - BELT.spread[2]);
     expect(routeZ(0.9)).toBe(-0.9 * TRAVEL);
   });
-  it('passes close to the Moon, then Mars, then reaches the belt, in order', () => {
-    const z = (b: { position: readonly number[] }) => b.position[2] ?? 0;
-    expect(z(MOON)).toBeGreaterThan(z(MARS));
-    expect(z(MARS)).toBeGreaterThan(BELT.centre[2]);
+  it('passes the Moon, then Mars, then reaches the belt, in order (the tour, space/tour.ts)', () => {
+    expect(SC07_PASS.moon).toBeLessThan(SC07_PASS.mars);
+    // the belt starts where the route slows (u 0.7), after both passes
+    expect(SC07_PASS.mars).toBeLessThan(0.7);
+    expect(sc07S(0.7)).toBeCloseTo(BELT_S, 3);
+    expect(tourDistance('mars')).toBeLessThan(BELT_S);
     expect(-BELT.centre[2]).toBeLessThan(TRAVEL + BELT.spread[2]);
   });
   it('camera is path independent and always looks ahead of the ship', () => {

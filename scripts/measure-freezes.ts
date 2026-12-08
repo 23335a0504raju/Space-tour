@@ -193,16 +193,30 @@ for (let run = 0; run < runs; run += 1) {
   const t0 = Date.now();
   await page.goto(`http://localhost:4173/?gate=off${dump ? '&dump' : ''}`);
   await page.waitForSelector('canvas', { timeout: 30_000 });
-  await page.waitForTimeout(4000); // first scene up and settled
+  await page.waitForTimeout(4000); // first scene up
+  // ?gate=off skips the start gate, which holds the title until the opening chapters are primed
+  // (openingWarm); wait for that work instead of measuring it: 2 s with no frame over 50 ms
+  await page.waitForFunction(
+    () => {
+      const f = (window as unknown as { __frames: Array<{ at: number; dt: number }> }).__frames;
+      const last = f[f.length - 1];
+      if (!last) return false;
+      const recent = f.filter((x) => x.at > last.at - 2000);
+      return recent.length > 90 && recent.every((x) => x.dt < 50);
+    },
+    undefined,
+    { timeout: 60_000, polling: 250 },
+  );
   const loadMs = Date.now() - t0;
   await page.evaluate(() => {
     (window as unknown as { __frames: unknown[] }).__frames.length = 0;
   });
   await page.mouse.move(720, 450);
-  // steady wheel until the page bottom, then let the smoothing settle
+  // steady wheel until the page bottom, then let the smoothing settle. A short pause every eight
+  // notches, as a hand makes: one unbroken stream would spend its fling budget and stall (pacing.ts)
   for (let i = 0; i < 4000; i += 1) {
     await page.mouse.wheel(0, step);
-    await page.waitForTimeout(every);
+    await page.waitForTimeout(i % 8 === 7 ? 220 : every);
     if (i % 25 === 0) {
       const done = await page.evaluate(
         () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2,

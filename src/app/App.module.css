@@ -46,6 +46,11 @@
   pointer-events: auto;
 }
 
+/* the story runs full screen: no fade band, only the menu icon (StoryMenu) */
+.bar[data-story]::before {
+  display: none;
+}
+
 @keyframes bar-in {
   from {
     opacity: 0;

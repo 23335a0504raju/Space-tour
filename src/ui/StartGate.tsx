@@ -467,6 +467,18 @@ export function StartGate() {
               Explore projects
             </button>
             <button
+              type="button"
+              data-autopilot
+              className={styles.secondary}
+              disabled={stage !== 'title'}
+              onClick={() => {
+                useJourneyStore.getState().setAutopilot(true);
+                enter('begin');
+              }}
+            >
+              Autopilot
+            </button>
+            <button
               ref={button}
               type="button"
               className={styles.begin}

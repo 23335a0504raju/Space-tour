@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createShotState } from '../../engine/camera/shots.ts';
 import { BAND_RANGES, GAP, bandLevel, saturnShot } from './saturn.ts';
+import { SC09_RISE, sc09Pose } from '../space/tour.ts';
+import { tourRadius } from '../space/scale.ts';
 
 describe('SC09 Saturn', () => {
   it('has five ordered, non-overlapping bands with the gap between 3 and 4', () => {
@@ -21,17 +23,16 @@ describe('SC09 Saturn', () => {
       expect(bandLevel(i, 0.75)).toBe(1);
     }
   });
-  it('camera is path independent and rises over the chapter', () => {
+  it('camera is path independent; the ship climbs above the ring plane so the rings open', () => {
     const a = createShotState();
     const b = createShotState();
     saturnShot(0.6, a);
     saturnShot(0.1, b);
     saturnShot(0.6, b);
     expect(b.position.toArray()).toEqual(a.position.toArray());
-    const lo = createShotState();
-    const hi = createShotState();
-    saturnShot(0, lo);
-    saturnShot(0.75, hi);
-    expect(hi.position.y).toBeGreaterThan(lo.position.y + 50);
+    // level with the rings on arrival (edge-on), well above them at the rest point
+    expect(sc09Pose(0.3).y).toBe(0);
+    expect(sc09Pose(0.75).y).toBeCloseTo(SC09_RISE, 6);
+    expect(SC09_RISE).toBeGreaterThan(tourRadius('saturn'));
   });
 });

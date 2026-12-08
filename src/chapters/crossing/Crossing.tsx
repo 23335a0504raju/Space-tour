@@ -111,6 +111,7 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
         radiusAt={holeRadiusAt}
         tunnel={TUNNEL}
         open={gateOpen}
+        wallAt={spaceSkyAt}
       />
 
       {/* the world beyond: a big warm sun and painted clouds */}

@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader, useThree } from '@react-three/fiber';
-import { getKTX2Loader } from '../../engine/assets/loaders.ts';
-import { createRimMaterial } from '../../shaders/earth.ts';
-import { JUPITER, SHIP_EXIT } from '../jupiter/jupiter.ts';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
 import { createRingMaterial, createSaturnMaterial } from '../../shaders/saturn.ts';
@@ -14,7 +11,6 @@ import {
   HOLE_FROM,
   LEAVE,
   SATURN,
-  SHIP_START,
   SUN,
   bandLevel,
   saturnShip,
@@ -23,11 +19,21 @@ import {
 import { DistantBlackHole } from '../crossing/BlackHole.tsx';
 import { HOLE_RADIUS, gateOpen, holeRadiusAt } from '../crossing/crossing.ts';
 import { HelVela } from '../ship/HelVela.tsx';
-import { LIGHT_08, LIGHT_10, TRAVEL_STARS, carry, jupiterTurn, smooth } from '../handoff.ts';
+import { LIGHT_08, LIGHT_10, TRAVEL_STARS, smooth } from '../handoff.ts';
 import { TRAVEL_SKY } from '../space/skyFrame.ts';
+import { TourPlanets } from '../space/TourPlanets.tsx';
+import type { TourBody } from '../space/TourPlanets.tsx';
+import type { PlanetObject } from '../space/planets.ts';
+import { sc09Pose } from '../space/tour.ts';
+import { SUN as TOUR_SUN } from '../outbound/outbound.ts';
 import type { Vec3 } from '../handoff.ts';
 
-/** SC09 · Saturn: Stack Rings (FINAL_STORYLINE SC09). Fully procedural: no new assets. */
+/**
+ * SC09 · Saturn: Stack Rings (FINAL_STORYLINE SC09). The planet is the tour's (space/tour.ts;
+ * REALISM_PLAN step 4b): real maps and rings, whose five stack bands light up one after another.
+ * `SaturnSystem` (procedural) stays for SC10's look back.
+ */
+const BODIES: readonly TourBody[] = ['jupiter', 'saturn'];
 const SUN_DIR = new THREE.Vector3(...SUN).normalize();
 const DUST = 1600;
 
@@ -114,50 +120,21 @@ export function SaturnSystem({
   );
 }
 
-/** Jupiter behind, where SC08 left it relative to the ship (handoff.ts), receding as we arrive. */
-const JUPITER_BEHIND = carry(SHIP_START, JUPITER.position, SHIP_EXIT);
-
-const BEHIND = new THREE.Vector3(...JUPITER_BEHIND);
-const FROM = new THREE.Vector3(...SHIP_START);
-
-/** Jupiter recedes as the ship flies on: pushed out along its line from the ship's start. */
-function JupiterBehind({ id, frame }: ChapterSceneProps) {
-  const gl = useThree((s) => s.gl);
-  const map = useLoader(getKTX2Loader(gl), '/assets/textures/jupiter_2k.ktx2');
-  useLayoutEffect(() => {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-  }, [map]);
-  const haze = useMemo(() => createRimMaterial('#f0cfa0', 0.45, 2.4), []);
-  useDisposeOnUnmount(haze);
-  const planet = useRef<THREE.Mesh>(null);
-  const group = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (planet.current) planet.current.rotation.y = jupiterTurn(clock.elapsedTime);
-    if (frame.id !== id || !group.current) return;
-    // 1× at the boundary (as SC08 left it), 3.2× as far once the ship has arrived
-    const k = 1 + 2.2 * smooth(frame.t / 0.45);
-    group.current.position.copy(BEHIND).sub(FROM).multiplyScalar(k).add(FROM);
-  });
-  return (
-    <group ref={group} position={[...JUPITER_BEHIND]}>
-      <mesh ref={planet} rotation={[0.12, 0.6, 0.05]}>
-        <sphereGeometry args={[JUPITER.radius, 96, 64]} />
-        <meshStandardMaterial map={map} roughness={1} metalness={0} />
-      </mesh>
-      <mesh material={haze}>
-        <sphereGeometry args={[JUPITER.radius * 1.05, 48, 32]} />
-      </mesh>
-    </group>
-  );
-}
-
 function SaturnScene({ id, frame }: ChapterSceneProps) {
-  const bands = useRef<number[]>([0, 0, 0, 0, 0]);
-  const onRings = useCallback((rings: THREE.ShaderMaterial) => {
-    // the uniform array is mutated in place each frame (no allocation)
-    bands.current = rings.uniforms['uBand']?.value as number[];
+  const bands = useRef<number[]>([]);
+  // the tour's Saturn hands over its ring-band levels (mutated in place each frame: no allocation)
+  const onPlanet = useCallback((body: TourBody, planet: PlanetObject) => {
+    if (body === 'saturn' && planet.ringBands) bands.current = planet.ringBands;
   }, []);
+  const tourShip = useMemo(
+    () => (out: THREE.Vector3) => {
+      saturnShip(frame.t, out);
+      return sc09Pose(frame.t).s;
+    },
+    [frame],
+  );
+  const lateral = useMemo(() => (out: THREE.Vector2) => out.set(0, sc09Pose(frame.t).y), [frame]);
+  const isActive = useMemo(() => () => frame.id === id, [frame, id]);
   const ship = useRef<THREE.Group>(null);
   const key = useRef<THREE.DirectionalLight>(null);
   const fill = useRef<THREE.HemisphereLight>(null);
@@ -186,8 +163,14 @@ function SaturnScene({ id, frame }: ChapterSceneProps) {
       {/* the ship keeps the light it had leaving Jupiter (the planet's shaders light themselves) */}
       <directionalLight ref={key} />
       <hemisphereLight ref={fill} />
-      <SaturnSystem onRings={onRings} />
-      <JupiterBehind id={id} frame={frame} />
+      <TourPlanets
+        bodies={BODIES}
+        ship={tourShip}
+        sun={TOUR_SUN}
+        active={isActive}
+        lateral={lateral}
+        onPlanet={onPlanet}
+      />
       <group ref={hole} visible={false}>
         <DistantBlackHole
           position={HOLE_AHEAD}

@@ -1,29 +1,24 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader, useThree } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getKTX2Loader } from '../../engine/assets/loaders.ts';
-import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
-import { useJourneyStore } from '../../engine/store.ts';
 import type { ChapterImpl, ChapterSceneProps } from '../contract.ts';
 import { Starfield } from '../greybox/parts.tsx';
-import { createRimMaterial } from '../../shaders/earth.ts';
-import {
-  ARRIVE,
-  JUPITER,
-  SATURN_AHEAD,
-  SATURN_FROM,
-  STATIONS,
-  jupiterShip,
-  jupiterShot,
-} from './jupiter.ts';
+import { ARRIVE, STATIONS, jupiterShip, jupiterShot } from './jupiter.ts';
 import { HelVela } from '../ship/HelVela.tsx';
-import { SaturnSystem } from '../saturn/Saturn.tsx';
-import { LIGHT_07, LIGHT_08, TRAVEL_STARS, jupiterTurn, smooth } from '../handoff.ts';
+import { LIGHT_07, LIGHT_08, TRAVEL_STARS, smooth } from '../handoff.ts';
+import { TourPlanets } from '../space/TourPlanets.tsx';
+import type { TourBody } from '../space/TourPlanets.tsx';
+import { sc08S } from '../space/tour.ts';
+import { SUN } from '../outbound/outbound.ts';
 import { TRAVEL_SKY } from '../space/skyFrame.ts';
 import { Station } from './Stations.tsx';
 
-/** SC08 · Jupiter: Project Installations. NASA/JPL/SSI Cassini map (A026). */
-const TEX = '/assets/textures/jupiter_2k.ktx2';
+/**
+ * SC08 · Jupiter: Project Installations. Jupiter (and Saturn far ahead) are the tour's
+ * (space/tour.ts; REALISM_PLAN step 4b): the ship parks with Jupiter huge ahead-left behind the
+ * stations, then flies on past it.
+ */
+const BODIES: readonly TourBody[] = ['jupiter', 'saturn'];
 const ENGINE = { current: 0.45 };
 const DIR_07 = new THREE.Vector3(...LIGHT_07.direction).normalize();
 const DIR_08 = new THREE.Vector3(...LIGHT_08.direction).normalize();
@@ -37,26 +32,20 @@ const C = {
 };
 
 function JupiterScene({ id, frame }: ChapterSceneProps) {
-  const gl = useThree((s) => s.gl);
-  const low = useJourneyStore((s) => s.tier !== 'balanced');
-  const map = useLoader(getKTX2Loader(gl), TEX);
-  useLayoutEffect(() => {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-  }, [map]);
-  const haze = useMemo(() => createRimMaterial('#f0cfa0', 0.45, 2.4), []);
-  useDisposeOnUnmount(haze);
-  const planet = useRef<THREE.Mesh>(null);
   const ship = useRef<THREE.Group>(null);
   const key = useRef<THREE.DirectionalLight>(null);
   const fill = useRef<THREE.HemisphereLight>(null);
-  const saturn = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    // ambient: the bands drift (no story meaning), on the shared clock
-    if (planet.current) planet.current.rotation.y = jupiterTurn(clock.elapsedTime);
+  const tourShip = useMemo(
+    () => (out: THREE.Vector3) => {
+      jupiterShip(frame.t, out);
+      return sc08S(frame.t);
+    },
+    [frame],
+  );
+  const isActive = useMemo(() => () => frame.id === id, [frame, id]);
+  useFrame(() => {
     if (frame.id !== id) return;
     if (ship.current) jupiterShip(frame.t, ship.current.position);
-    if (saturn.current) saturn.current.visible = frame.t >= SATURN_FROM;
     // SC07's light at the boundary, turning into Jupiter's own while the ship arrives
     const w = smooth(frame.t / ARRIVE);
     if (key.current) {
@@ -75,19 +64,10 @@ function JupiterScene({ id, frame }: ChapterSceneProps) {
       <Starfield {...TRAVEL_STARS} follow orient={TRAVEL_SKY} />
       <directionalLight ref={key} />
       <hemisphereLight ref={fill} />
-      <mesh ref={planet} position={[...JUPITER.position]} rotation={[0.12, 0.6, 0.05]}>
-        <sphereGeometry args={[JUPITER.radius, low ? 64 : 128, low ? 48 : 96]} />
-        <meshStandardMaterial map={map} roughness={1} metalness={0} />
-      </mesh>
-      <mesh position={[...JUPITER.position]} material={haze}>
-        <sphereGeometry args={[JUPITER.radius * 1.05, 48, 32]} />
-      </mesh>
+      <TourPlanets bodies={BODIES} ship={tourShip} sun={SUN} active={isActive} />
       {STATIONS.map((s) => (
         <Station key={s.kind} kind={s.kind} position={s.position} />
       ))}
-      <group ref={saturn} visible={false}>
-        <SaturnSystem position={SATURN_AHEAD} />
-      </group>
       <HelVela ref={ship} engine={ENGINE} rotation={[0, -Math.PI / 2, 0]} />
     </group>
   );

@@ -480,7 +480,8 @@ function makeStars(n: number, seed: number, yMin: number, yMax: number, horizon:
   const pos = new Float32Array(n * 3);
   const sizes = new Float32Array(n);
   const colors = new Float32Array(n * 3);
-  const tints = ['#9fb8ff', '#d6e0ff', '#fff4e8', '#ffd9a0', '#ffb48a'].map(
+  // pale, like real star colours (the same set as Starfield)
+  const tints = ['#cad7ff', '#e4eaff', '#f4f4f4', '#fff3df', '#ffe2c2'].map(
     (c) => new THREE.Color(c),
   );
   const v = new THREE.Vector3();
@@ -495,7 +496,7 @@ function makeStars(n: number, seed: number, yMin: number, yMax: number, horizon:
     }
     pos.set([v.x * 1400, v.y * 1400, v.z * 1400], i * 3);
     const m = Math.pow(rand(), 9);
-    sizes[i] = 1.3 + m * 11;
+    sizes[i] = 1.1 + m * 7;
     const c = tints[Math.floor(rand() * tints.length)] ?? tints[1]!;
     // extinction toward the horizon (thick air and the pad glow)
     const ext = 0.25 + 0.75 * Math.min(1, Math.max(0, (v.y - horizon) / 0.3));

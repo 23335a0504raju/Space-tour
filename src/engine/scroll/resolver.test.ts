@@ -29,13 +29,15 @@ describe('buildTrack', () => {
     // 0.42 since SC06 grew to 2.6 screens (review 2026-11-21: the sunrise passed too fast); the
     // header's Projects link still jumps there directly
     // 0.48 since the belt's six survey outposts (2026-12-08)
-    expect(progressFor(track, 'sc08-jupiter')).toBeLessThan(0.49);
+    // 0.51 since the tour gives the Moon and Mars their long passes (REALISM_PLAN step 4a)
+    expect(progressFor(track, 'sc08-jupiter')).toBeLessThan(0.53);
     expect(progressFor(track, 'sc13-transmission')).toBeGreaterThan(0.84);
     // shortened from 33.5 for pace (UI_SCROLL_AUDIT.md step 1)
     expect(track.totalScreens).toBeGreaterThan(20);
     // and the three anime worlds and Crew Record's third card lengthened (2026-11-27)
     // (and the belt's six survey outposts, for the Spotmies sites: 2026-12-08)
-    expect(track.totalScreens).toBeLessThan(30);
+    // (and the tour's long passes of the Moon and Mars: 31.35, REALISM_PLAN step 4a)
+    expect(track.totalScreens).toBeLessThan(33);
   });
 
   it('portrait tracks are shorter but keep the same proportions', () => {

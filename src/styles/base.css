@@ -17,6 +17,16 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* The journey hides the page's scrollbar (Raju, 2026-12-08): the progress bar and the bottom bar
+   show where you are. The page still scrolls by wheel, touch and keys. The Mission Brief keeps it. */
+html.no-scrollbar {
+  scrollbar-width: none;
+}
+
+html.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 body {
   margin: 0;
   background: var(--color-bg);

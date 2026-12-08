@@ -23,7 +23,7 @@ function glowTexture(size: number, stops: readonly [number, string][]): THREE.Ca
 const CORONA_EXTENT = 1.9;
 
 /**
- * The Sun as a body (Raju's reference, 2026-11-25): a boiling red-orange photosphere with bright
+ * The Sun as a body (Raju's references, NASA SDO, 2026-11-25 and 2026-12-08): a boiling orange photosphere with bright
  * active regions and dark filaments (src/shaders/sun.ts), a ragged flame fringe with prominences
  * on a camera-facing quad, and a soft warm glow. One Sun for the whole journey (Raju, 2026-11-27:
  * the sunrise showed a white point, unlike the solar-system view). Surface motion is ambient (clock
@@ -36,10 +36,12 @@ export function SunStar({ radius }: { radius: number }) {
       surface: createSunMaterial(low),
       corona: createCoronaMaterial(low, CORONA_EXTENT),
       glow: glowTexture(256, [
-        [0, 'rgba(255,110,30,0.3)'],
-        [0.25, 'rgba(255,80,15,0.1)'],
-        [0.55, 'rgba(255,60,10,0.025)'],
-        [1, 'rgba(255,50,10,0)'],
+        // a gold halo (the SDO reference). Short: a faint orange tail turns dark red on screen and
+        // spread a red veil over a third of the frame
+        [0, 'rgba(255,190,90,0.3)'],
+        [0.16, 'rgba(255,160,60,0.1)'],
+        [0.38, 'rgba(255,140,50,0.018)'],
+        [0.62, 'rgba(255,140,50,0)'],
       ]),
     }),
     [low],
