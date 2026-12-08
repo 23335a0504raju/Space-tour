@@ -65,8 +65,9 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Outbound',
     act: 'transit',
     artStyle: 'realistic',
-    // the cruise, the six survey outposts in the belt (the Spotmies sites), the other projects
-    screens: 5.4,
+    // the cruise, the five survey outposts in the belt (the Spotmies sites), the other projects
+    // (4.8 with five: each flight between outposts keeps about 0.58 screens of scroll)
+    screens: 4.8,
     restPoints: [...OUTPOST_STOPS, BEACONS_STOP],
     dwell: SC07_DWELL,
     briefAnchor: 'projects',

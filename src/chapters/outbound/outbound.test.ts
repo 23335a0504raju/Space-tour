@@ -47,8 +47,8 @@ describe('SC07 outbound maths', () => {
 });
 
 describe('SC07 survey outposts', () => {
-  it('six holds inside the belt section, far enough apart for their own dwell', () => {
-    expect(OUTPOST_STOPS).toHaveLength(6);
+  it('five holds inside the belt section, far enough apart for their own dwell', () => {
+    expect(OUTPOST_STOPS).toHaveLength(5);
     for (let i = 1; i < OUTPOST_STOPS.length; i += 1)
       expect(OUTPOST_STOPS[i]! - OUTPOST_STOPS[i - 1]!).toBeGreaterThan(SC07_DWELL.width);
     expect(OUTPOST_STOPS[0]! - SC07_DWELL.width / 2).toBeGreaterThan(SECTION.from);

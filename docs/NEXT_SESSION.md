@@ -1,4 +1,4 @@
-# Next session: full context and tasks (updated 2026-11-27)
+# Next session: full context and tasks (updated 2026-12-08)
 
 ## How to work with Raju (rules he has set)
 - Read `CLAUDE.md` first. Load the matching `.claude/skills/` skill (r3f-scenes, cinematic-ui, scroll-cinematics,
@@ -168,6 +168,21 @@
 - Smoothness (Raju: "no smooth transition"): holds narrowed to 0.04 and SC07 lengthened to 5.4 screens, so each flight between outposts gets ~0.3 screens of scroll; between holds the camera rises and looks down the belt toward the next outpost.
 - Launch pad (Raju: "change the structure"): the downloaded hangar (A037) is gone; `ascent/LaunchPad.tsx` builds a plated apron, ribbed pit wall with light bands, grated floor with flame trenches and a deflector cone. Same pit size, so cradles, tower and smoke are unchanged.
 - Open: what Raju built on each of those four, and the stack; portrait layout of the outposts (mobile is parked).
+
+## Done (2026-12-08, wheel card stops and the asteroids)
+- Raju: "the scroll skips the card before it appears". The wheel now stops on every rest point until the card
+  there has fully appeared (the Director marks cards still entering; `pacing.ts` `detent`, `releaseQueued`).
+  Scrolls made meanwhile are kept and carry the page on once it is shown; momentum cannot carry it past; one
+  gesture passes one card at most; a card under 0.65 screens away is reached in one glide. Keyboard, scrollbar,
+  touch and jumps are untouched. The follower now moves at least a whole pixel (sub-pixel steps pinned the page
+  a few px short of a stop). Checked in Chrome with simulated wheels: 24/24 cards fully shown.
+- ScaleUp Stories left out of the belt (Raju): five outposts, SC07 4.8 screens. It is still in
+  `src/content/experience.ts` and the Mission Brief; its page stays unused in the `outposts.ktx2` atlas.
+- Asteroids (Raju: "not proper"): the rock shader put a crater in every cell and the shapes had 30-54 dug craters,
+  so the rocks read as pale sponges, and a height step at every crater rim aliased into dotted dark rings. Now
+  lumps and ridges with scattered, smooth craters, mottled and partly warmer stone, shadowed hollows
+  (`Belt.tsx` `createRockMaterial`). Outpost asteroids are larger (r 3.8-4.3) and squashed differently, with the
+  projector standing on top; thicker mast.
 
 ## Remaining tasks, in order
 1. Review the line art (ink from depth) in SC10-SC12 with Raju.

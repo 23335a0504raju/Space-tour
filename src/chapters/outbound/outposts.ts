@@ -12,22 +12,36 @@ import { OUTPOST_COUNT, OUTPOST_STOPS, SECTION, routeZ, storyU } from './outboun
  * camera while it visits them. The card sits on the other half of the frame (overlays.tsx).
  */
 
-/** The sites in atlas order (outposts.ktx2, `npm run assets:projects`); ids from experience.ts. */
+/**
+ * The sites in atlas order (outposts.ktx2, `npm run assets:projects`); ids from experience.ts.
+ * ScaleUp Stories (the atlas's sixth page) is left out of the belt (Raju, 2026-12-08).
+ */
 export const OUTPOST_SITES = [
   'sports-paramount',
   'mutiny',
   'chamillion',
   'openplan-ai',
   'referral-bazaar',
-  'scaleup-stories',
 ] as const;
 /** The atlas: 2 columns × 3 rows of 640 × 360 pages. */
 export const ATLAS = { columns: 2, rows: 3, cell: [640, 360] as const } as const;
 
 /** Hologram size (metres; the pages' 16:9). */
 export const SCREEN = { width: 9.6, height: 5.4 } as const;
-const ROCK_RADIUS = [2.4, 2.1, 2.3, 2.2, 2.5, 2.1] as const;
-const HEIGHT = [1.5, -2.5, 3, -1, 2.5, -2] as const;
+/** Each outpost's asteroid: big enough to read as ground the station stands on (Raju: the small
+ * rocks under the large holograms did not look right). */
+const ROCK_RADIUS = [4.2, 3.8, 4.0, 3.9, 4.3] as const;
+/** The rock's squash (x, y, z), so no two read as the same ball. */
+const ROCK_SHAPE = [
+  [1.1, 0.8, 0.95],
+  [0.95, 0.85, 1.15],
+  [1.15, 0.78, 1.0],
+  [1.0, 0.82, 1.1],
+  [1.1, 0.8, 0.9],
+] as const;
+const HEIGHT = [1.5, -2.5, 3, -1, 2.5] as const;
+/** The projector's head above the outpost's anchor point (the camera frames the anchor). */
+const HEAD_RISE = 3.2;
 /** How far the outposts sit off the flight line, and ahead of where the ship is at the hold. */
 const SIDE = 13;
 // the hull is 60 m long: the camera must stay well clear of the bow between holds
@@ -41,7 +55,7 @@ export interface Outpost {
   readonly stop: number;
   /** -1: on the left of the frame (card on the right); 1: the other way round. */
   readonly side: -1 | 1;
-  readonly rock: { readonly centre: Vec3; readonly radius: number };
+  readonly rock: { readonly centre: Vec3; readonly radius: number; readonly shape: Vec3 };
   /** The projector: the mast's foot on the rock and its head. */
   readonly mast: { readonly foot: Vec3; readonly head: Vec3 };
   /** The hologram's centre and orientation (it faces the camera's hold, kept upright). */
@@ -54,11 +68,16 @@ const up = new THREE.Vector3(0, 1, 0);
 function layout(i: number): Outpost {
   const stop = OUTPOST_STOPS[i] ?? 0.5;
   const side: -1 | 1 = i % 2 === 0 ? -1 : 1;
-  const radius = ROCK_RADIUS[i] ?? 3;
+  const radius = ROCK_RADIUS[i] ?? 4;
+  const shape: Vec3 = [...(ROCK_SHAPE[i] ?? [1, 0.82, 1])];
   const z = routeZ(storyU(stop)) - AHEAD;
+  // the anchor frames the shot; the projector stands on the rock's top, the rock below it
   const centre = new THREE.Vector3(side * SIDE, HEIGHT[i] ?? 0, z);
-  const foot = centre.clone().addScaledVector(up, radius * 0.78);
-  const head = centre.clone().addScaledVector(up, radius * 1.12 + 0.5);
+  const head = centre.clone().addScaledVector(up, HEAD_RISE);
+  const top = radius * (shape[1] ?? 0.82);
+  const rockAt = head.clone().addScaledVector(up, -(top + 1.6));
+  // the mast's foot sinks into the rock (its top is not flat)
+  const foot = rockAt.clone().addScaledVector(up, top * 0.8);
   const screenAt = head.clone().addScaledVector(up, 0.9 + SCREEN.height / 2);
   // the camera: in front of the outpost, a little toward the flight line, the outpost on its side
   const look = centre.clone().addScaledVector(up, VIEW.rise);
@@ -74,7 +93,7 @@ function layout(i: number): Outpost {
     site: OUTPOST_SITES[i] ?? 'sports-paramount',
     stop,
     side,
-    rock: { centre: centre.toArray(), radius },
+    rock: { centre: rockAt.toArray(), radius, shape },
     mast: { foot: foot.toArray(), head: head.toArray() },
     screen: { centre: screenAt.toArray(), quaternion: q.toArray() },
     view: { t: stop, position: eye.toArray(), target: target.toArray(), fov: VIEW.fov },

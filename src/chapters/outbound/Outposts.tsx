@@ -11,7 +11,8 @@ import { createRockMaterial } from './Belt.tsx';
 import { ATLAS, OUTPOSTS, SCREEN, screenOpen } from './outposts.ts';
 
 export const OUTPOST_ATLAS = '/assets/projects/outposts.ktx2';
-const SHAPE = { roughen: 0.1, craters: 40, seed: 53 };
+// lumpy, with a few real craters (forty made it a sponge of rings up close)
+const SHAPE = { roughen: 0.24, craters: 9, seed: 53 };
 
 const v = new THREE.Vector3();
 const w = new THREE.Vector3();
@@ -91,11 +92,10 @@ export function Outposts({ id, frame }: ChapterSceneProps) {
     map.anisotropy = 4;
   }, [map]);
   const rockGeo = useUnitGeometry(low ? 'bennuMid' : 'bennu', SHAPE);
-  // one crater octave: up close the fine second octave reads as harsh speckle
-  const rockMat = useMemo(() => createRockMaterial(true), []);
+  const rockMat = useMemo(() => createRockMaterial(low), [low]);
   const screenGeo = useMemo(() => buildScreens(), []);
   const screenMat = useMemo(() => createOutpostScreenMaterial(map, low), [map, low]);
-  const mastGeo = useMemo(() => new THREE.CylinderGeometry(0.08, 0.14, 1, 8), []);
+  const mastGeo = useMemo(() => new THREE.CylinderGeometry(0.13, 0.26, 1, 10), []);
   const headGeo = useMemo(() => new THREE.CylinderGeometry(0.42, 0.26, 0.32, 12), []);
   const beaconGeo = useMemo(() => new THREE.SphereGeometry(0.11, 10, 8), []);
   const metal = useMemo(
@@ -117,10 +117,13 @@ export function Outposts({ id, frame }: ChapterSceneProps) {
     const colour = new THREE.Color();
     OUTPOSTS.forEach((o, i) => {
       const r = o.rock.radius;
-      v.fromArray(o.rock.centre);
-      q.setFromEuler(new THREE.Euler(i * 1.3, i * 2.1, i * 0.7));
-      rocks.current?.setMatrixAt(i, m.compose(v, q, s.set(r, r * 0.86, r * 0.95)));
-      rocks.current?.setColorAt(i, colour.set(i % 2 ? '#8f8b84' : '#9b968e'));
+      // turned first, then squashed in world axes, so its flat top stays up under the mast
+      m.makeRotationFromEuler(new THREE.Euler(i * 1.3, i * 2.1, i * 0.7));
+      s.fromArray(o.rock.shape).multiplyScalar(r);
+      m.premultiply(new THREE.Matrix4().makeScale(s.x, s.y, s.z));
+      m.setPosition(v.fromArray(o.rock.centre));
+      rocks.current?.setMatrixAt(i, m);
+      rocks.current?.setColorAt(i, colour.set(i % 2 ? '#7c766e' : '#857e75'));
       // the mast stands from the foot to the head
       v.fromArray(o.mast.foot);
       w.fromArray(o.mast.head);

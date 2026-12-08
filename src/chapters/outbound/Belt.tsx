@@ -92,9 +92,11 @@ export function makeRocks(
 }
 
 /**
- * Regolith shading: a procedural pitted surface (Worley craters with raised rims, plus fine grit)
+ * Regolith shading: lumps and ridges (value noise) with scattered craters pressed in, plus fine grit,
  * evaluated in each rock's own unit space, applied as a bump to the shading normal from screen-space
- * derivatives. No textures; the low tier drops the second crater octave.
+ * derivatives, over mottled, partly warmer stone. No textures; the low tier drops the fine octave.
+ * (2026-12-08, Raju: the rocks were not right. A crater in every cell, and 30-54 dug craters per
+ * shape, made pale sponges of rings.)
  */
 export function createRockMaterial(low: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0 });
@@ -111,26 +113,43 @@ export function createRockMaterial(low: boolean): THREE.MeshStandardMaterial {
           p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
           return fract(sin(p) * 43758.5453);
         }
-        // crater field: bowl inside, raised rim, flat between (Worley distance, varied radii)
+        float vnoise(vec3 p) {
+          vec3 i = floor(p); vec3 f = fract(p);
+          vec3 u = f * f * (3.0 - 2.0 * f);
+          float n000 = rh3(i).x, n100 = rh3(i + vec3(1, 0, 0)).x;
+          float n010 = rh3(i + vec3(0, 1, 0)).x, n110 = rh3(i + vec3(1, 1, 0)).x;
+          float n001 = rh3(i + vec3(0, 0, 1)).x, n101 = rh3(i + vec3(1, 0, 1)).x;
+          float n011 = rh3(i + vec3(0, 1, 1)).x, n111 = rh3(i + vec3(1, 1, 1)).x;
+          return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+                     mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+        }
+        float fbm(vec3 p) {
+          return vnoise(p) * 0.55 + vnoise(p * 2.03 + 1.7) * 0.3 + vnoise(p * 4.1 + 3.1) * 0.15;
+        }
+        // crater field: only some cells hold a crater (a sponge of rings read as fake), each a
+        // shallow bowl with a soft raised rim, the ground between left to the lumps below
         float craters(vec3 p) {
           vec3 i = floor(p); vec3 f = fract(p);
           float h = 0.0;
           for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
             vec3 g = vec3(x, y, z);
             vec3 o = rh3(i + g);
-            float r = 0.25 + 0.3 * o.x;
+            if (o.y > 0.4) continue;
+            float r = 0.22 + 0.32 * o.x;
             float d = length(g + o - f) / r;
-            float bowl = (d * d - 1.0) * 0.6;
-            float rim = exp(-pow((d - 1.0) * 4.0, 2.0)) * 0.35;
-            h += d < 1.0 ? bowl : rim;
+            // continuous across the rim: a step there aliased into dotted dark rings
+            float inner = max(0.0, 1.0 - d * d);
+            float rim = exp(-pow((d - 1.0) * 2.2, 2.0)) * 0.18;
+            h += rim - inner * inner * 0.55;
           }
           return h;
         }
-        
-        float rockHeight(vec3 p) {
-          float h = craters(p * 3.0) * 0.6;
-          ${low ? '' : 'h += craters(p * 8.0 + 3.7) * 0.22;'}
-          
+
+        // fine: 0..1, how much of the small detail this pixel can show without sparkling
+        float rockHeight(vec3 p, float fine) {
+          // lumps and ridges first, craters pressed into them
+          float h = (fbm(p * 3.2) - 0.5) * 0.9 + craters(p * 2.4) * 0.55;
+          ${low ? '' : 'h += fine * (craters(p * 6.5 + 3.7) * 0.12 + (vnoise(p * 18.0) - 0.5) * 0.08);'}
           return h;
         }`,
       )
@@ -138,23 +157,28 @@ export function createRockMaterial(low: boolean): THREE.MeshStandardMaterial {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         {
-          float hgt = rockHeight(vRock);
+          float fine = 1.0 - smoothstep(0.015, 0.05, length(fwidth(vRock)));
+          float hgt = rockHeight(vRock, fine);
           vec3 sp = -vViewPosition;
           vec3 dpx = dFdx(sp); vec3 dpy = dFdy(sp);
           vec3 r1 = cross(dpy, normal); vec3 r2 = cross(normal, dpx);
           float det = dot(dpx, r1);
           float dhx = dFdx(hgt); float dhy = dFdy(hgt);
           // fade the bump where a crater spans only a few pixels (it would alias into sparkle)
-          float fp = length(fwidth(vRock * 3.0));
-          float keep = 1.0 - smoothstep(0.08, 0.3, fp);
-          vec3 grad = sign(det) * (dhx * r1 + dhy * r2) * 0.45 * keep;
+          float fp = length(fwidth(vRock * 4.0));
+          float keep = 1.0 - smoothstep(0.05, 0.22, fp);
+          vec3 grad = sign(det) * (dhx * r1 + dhy * r2) * 0.4 * keep;
           normal = normalize(abs(det) * normal - grad);
-          // crater floors are a touch darker (shadowed regolith)
-          diffuseColor.rgb *= 0.82 + 0.25 * clamp(hgt + 0.5, 0.0, 1.0);
+          // mottled stone: darker and lighter patches, warmer in places, crater floors in shadow
+          float patchy = fbm(vRock * 2.2 + 7.0);
+          float warm = smoothstep(0.35, 0.75, fbm(vRock * 1.3 + 2.0));
+          diffuseColor.rgb *= (0.72 + 0.45 * patchy) * mix(vec3(1.0), vec3(1.08, 0.97, 0.86), warm);
+          // hollows and crater floors fall into shadow, ridges catch the light
+          diffuseColor.rgb *= mix(0.55, 1.08, smoothstep(-0.6, 0.35, hgt));
         }`,
       );
   };
-  m.customProgramCacheKey = () => `belt-rock-${low ? 'lo' : 'hi'}`;
+  m.customProgramCacheKey = () => `belt-rock-2-${low ? 'lo' : 'hi'}`;
   return m;
 }
 
@@ -204,12 +228,12 @@ export function Belt({
   readonly clear?: readonly Clearing[];
 }) {
   const lo = useUnitGeometry('bennuLo', { roughen: 0.3, seed: 3 });
-  const midA = useUnitGeometry('bennuMid', { roughen: 0.1, craters: 30, seed: 5 });
-  const midB = useUnitGeometry('bennuMid', { roughen: 0.14, craters: 26, seed: 17 });
+  const midA = useUnitGeometry('bennuMid', { roughen: 0.2, craters: 8, seed: 5 });
+  const midB = useUnitGeometry('bennuMid', { roughen: 0.24, craters: 7, seed: 17 });
   // Three cratered hero shapes from the same NASA model; every hero uses one of them.
-  const heroA = useUnitGeometry('bennu', { roughen: 0.1, craters: 46, seed: 11 });
-  const heroB = useUnitGeometry('bennu', { roughen: 0.14, craters: 38, seed: 23 });
-  const heroC = useUnitGeometry('bennu', { roughen: 0.08, craters: 54, seed: 37 });
+  const heroA = useUnitGeometry('bennu', { roughen: 0.2, craters: 12, seed: 11 });
+  const heroB = useUnitGeometry('bennu', { roughen: 0.26, craters: 10, seed: 23 });
+  const heroC = useUnitGeometry('bennu', { roughen: 0.18, craters: 14, seed: 37 });
   const material = useMemo(() => createRockMaterial(low), [low]);
   useDisposeOnUnmount(material);
   const { field, mids, groups } = useMemo(() => {

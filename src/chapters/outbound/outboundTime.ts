@@ -6,8 +6,8 @@
  * the planets and the chase camera of the cruise are unchanged.
  */
 export const SECTION = { from: 0.24, to: 0.84 } as const;
-/** Outposts visited in the belt (the six sites). */
-export const OUTPOST_COUNT = 6;
+/** Outposts visited in the belt (five sites; ScaleUp Stories left out, Raju 2026-12-08). */
+export const OUTPOST_COUNT = 5;
 /** Chapter time at which the camera holds on each outpost. */
 export const OUTPOST_STOPS: readonly number[] = Array.from(
   { length: OUTPOST_COUNT },
