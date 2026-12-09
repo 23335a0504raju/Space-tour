@@ -90,6 +90,7 @@ export function AnimeModel({
       if (!mesh.isMesh) return;
       // normals were dropped for welding and simplifying (scripts/optimize-anime.ts)
       if (!mesh.geometry.getAttribute('normal')) mesh.geometry.computeVertexNormals();
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) floatSkinIndex(mesh.geometry);
       mesh.frustumCulled = cull && !(mesh as THREE.SkinnedMesh).isSkinnedMesh;
       if (haze) {
         const brush = finish === 'own' ? paintedAtlas : painted;
@@ -154,4 +155,22 @@ export function AnimeModel({
       <primitive object={built.holder} />
     </group>
   );
+}
+
+/**
+ * Bone indices as floats (step 8, 2026-12-09). glTF stores them as 8/16-bit integers; three reads
+ * them as a float `vec4`, and Chrome's D3D11 backend (ANGLE) builds a second vertex shader at the
+ * first draw for an integer attribute read as float: 27–29 ms in the GPU process per skinned
+ * program on a cold cache, after the warm-up had linked it (SC11c's cast, Chrome trace
+ * `D3DCompile` with bone uniforms). Exact for any index below 2^24. The geometry is shared by
+ * every clone of the model, so this runs once per model.
+ */
+function floatSkinIndex(geometry: THREE.BufferGeometry): void {
+  const index = geometry.getAttribute('skinIndex');
+  if (!index || index.array instanceof Float32Array) return;
+  const out = new Float32Array(index.count * index.itemSize);
+  for (let i = 0; i < index.count; i += 1)
+    for (let c = 0; c < index.itemSize; c += 1)
+      out[i * index.itemSize + c] = index.getComponent(i, c);
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(out, index.itemSize));
 }

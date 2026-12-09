@@ -15,6 +15,9 @@ export function inFrames<T>(
   budgetMs = 4,
   /** items in the first batch; later batches size themselves from measured cost */
   first = 1,
+  /** most items per batch: 1 for work whose cost varies a lot from item to item (the budget is
+   *  checked between batches) */
+  most = Infinity,
 ): Promise<boolean> {
   return new Promise((resolve) => {
     let next = 0;
@@ -26,10 +29,12 @@ export function inFrames<T>(
       }
       const start = performance.now();
       while (next < items.length) {
-        const n =
+        const n = Math.min(
+          most,
           perItem > 0
             ? Math.max(1, Math.floor((budgetMs - (performance.now() - start)) / perItem))
-            : first;
+            : first,
+        );
         const batch = items.slice(next, next + n);
         const s = performance.now();
         work(batch);

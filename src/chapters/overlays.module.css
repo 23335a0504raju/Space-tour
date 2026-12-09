@@ -60,18 +60,17 @@
 }
 
 /*
- * Load-time prepaint (src/ui/prepaint.ts): two frames at 1 % so Chrome rasterises every card, and
- * compiles its GPU pipelines, before the journey shows it. Beats the inline styles the Director
- * and the reveal timeline write; removing the class hands them back. Not 0: a fully transparent
- * layer is skipped, which would warm nothing.
+ * Load-time prepaint (src/ui/prepaint.ts): the card at 1 % while its reveal is stepped through,
+ * so Chrome rasterises every form of it, and compiles its GPU pipelines, before the journey shows
+ * it. Beats the inline visibility and opacity the Director and the reveal write on the card; its
+ * parts keep the reveal's own opacity. Not 0: a fully transparent layer is skipped.
  */
 .prepaint {
   visibility: visible !important;
   opacity: 0.01 !important;
-}
-
-.prepaint * {
-  opacity: 1 !important;
+  /* off the pixel grid, as a card is while it rises in: the compositor draws it with soft edges */
+  translate: 0.3px 0.5px;
+  scale: 0.999;
 }
 
 /* the edge: a hairline that is gold at the top corner and fades to almost nothing, so the card
@@ -125,6 +124,15 @@
     radial-gradient(120% 70% at 0% 0%, rgb(214 167 86 / 8%), transparent 60%),
     linear-gradient(165deg, rgb(16 19 30 / 30%), rgb(6 7 12 / 42%));
   backdrop-filter: blur(14px) brightness(0.6) saturate(1.15);
+}
+
+/* Low: the card rises and fades in without the reveal's clip opening (cardReveal.ts). Unfrosted,
+   the clip put the card's layers through two rounded clips at once (the clip's and the card's
+   corners), a GPU pipeline Chrome compiled on the first card's entrance: 67–200 ms in SC04 on a
+   cold start, which the load-time prepaint could not reach (step 8, 2026-12-09). At rest the clip
+   is a no-op, so only the 0.65 s opening differs. */
+:root[data-tier='low'] .panel {
+  clip-path: none !important;
 }
 
 /* compact reading sizes inside a card; secondary text is brighter, for the lighter glass */

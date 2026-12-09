@@ -40,6 +40,7 @@ import { useScrollMaster } from '../scroll/useScrollMaster.ts';
 import { preloadJourney } from '../assets/preload.ts';
 import {
   compileChapter,
+  compileChapterInFrames,
   POST_OUTPUT,
   SCREEN_OUTPUT,
   uploadTextures,
@@ -143,11 +144,71 @@ function StyleSync({
 const BALANCED_OUTPUTS: readonly Output[] = [POST_OUTPUT];
 const TOGGLING_OUTPUTS: readonly Output[] = [SCREEN_OUTPUT, POST_OUTPUT];
 
-function ToneMappingOwner({ composer }: { composer: boolean }) {
+/**
+ * Links a mounted but switched-off composer's pass shaders in the background (KHR_parallel_shader_
+ * compile via compileAsync), each for the target it will draw to: the last pass to the canvas, the
+ * others into a buffer. The materials stay with the composer, so the programs are the ones its
+ * first frame uses. Low only; step 8, 2026-12-09.
+ */
+function WarmComposer({
+  composer,
+  when,
+}: {
+  composer: RefObject<EffectComposerImpl | null>;
+  when: boolean;
+}) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!when) return;
+    let raf = 0;
+    const run = () => {
+      const passes = composer.current?.passes;
+      if (!passes?.length) {
+        raf = requestAnimationFrame(run);
+        return;
+      }
+      const previous = gl.getRenderTarget();
+      try {
+        for (const pass of passes) {
+          const material = pass.fullscreenMaterial;
+          if (!material) continue;
+          warmQuad.material = material;
+          gl.setRenderTarget(pass.renderToScreen ? null : warmBuffer);
+          void gl.compileAsync(warmQuad, warmCamera, warmStage).catch(() => undefined);
+        }
+      } finally {
+        warmQuad.material = warmBlank;
+        gl.setRenderTarget(previous);
+      }
+    };
+    raf = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(raf);
+  }, [gl, composer, when]);
+  return null;
+}
+const warmStage = new THREE.Scene();
+const warmCamera = new THREE.OrthographicCamera();
+const warmBuffer = new THREE.WebGLRenderTarget(1, 1);
+const warmBlank = new THREE.MeshBasicMaterial();
+/** postprocessing's fullscreen triangle: positions and uvs only (a normal attribute is part of the
+ *  program key: HAS_NORMAL linked a variant the composer never draws) */
+const warmTriangle = new THREE.BufferGeometry()
+  .setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+  .setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+const warmQuad = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(warmTriangle, warmBlank);
+
+/**
+ * Owns renderer.toneMapping (once before the scene, for the first compile, and once after the
+ * composers, re-applied when one mounts): R3F's
+ * EffectComposer forces NoToneMapping on mount even while switched off, and Low mounts its composer
+ * off a chapter early (WarmComposer), so the canvas drew without tone mapping (an unwarmed variant:
+ * a 350–385 ms link at SC09 t 0.07, and a wrong picture).
+ */
+function ToneMappingOwner({ composer, mounted }: { composer: boolean; mounted: boolean }) {
   const gl = useThree((s) => s.gl);
   useEffect(() => {
     gl.toneMapping = composer ? THREE.NoToneMapping : THREE.AgXToneMapping;
-  }, [gl, composer]);
+  }, [gl, composer, mounted]);
   return null;
 }
 
@@ -280,8 +341,10 @@ function ChapterSlot({
     let compiled = '';
     const run = () => {
       if (!live || busy) return;
-      // only while hidden: on screen, the chapter's own frames compile whatever is left
-      if (frame.id === id) return;
+      // On screen too: after a jump the chapter is visible from its first frame, and what is out
+      // of view (SC11c's cast down the farm road) used to link only when it came into view, a
+      // dozen skinned programs in one frame (a 1 s freeze scrolling on from a jump to SC11c t 0.01,
+      // step 8). The compile is asynchronous; the uploads below stay hidden-only (`wanted`).
       // this chapter's own environment (registered when it loads; part of the program key)
       const environment = getEnvironment(impl?.environment?.key);
       const signature = () => `${materialSignature(group)}|${environment?.uuid ?? ''}`;
@@ -289,20 +352,41 @@ function ChapterSlot({
       busy = true;
       // user-timing marks: scripts/measure-freezes.ts --why lines hitches up with warm-ups
       performance.mark(`warm:${id}:start`);
-      const s0 = performance.now();
-      const pending = compileChapter(gl, camera, group, environment, outputs);
-      performance.measure(`warm:${id}:compile-sync`, { start: s0 });
-      // Read after the compile's synchronous part: compiling a transparent double-sided material
-      // sets needsUpdate (three compiles each side), which bumps its version. Read before, the
-      // signature never matched again and SC11c and SC13 recompiled every 500 ms while warm.
-      compiled = signature();
+      const index = chapters.findIndex((c) => c.id === id);
+      const opening = useJourneyStore.getState().activeIndex === 0 && index <= OPENING_LAST;
       // still hidden and still mounted: otherwise the chapter's own frames take over
       const wanted = () => live && frame.id !== id;
+      let pending: Promise<unknown>;
+      if (opening) {
+        // behind the start gate: in one task, the sooner the better
+        const s0 = performance.now();
+        pending = compileChapter(gl, camera, group, environment, outputs);
+        performance.measure(`warm:${id}:compile-sync`, { start: s0 });
+        // Read after the compile's synchronous part: compiling a transparent double-sided material
+        // sets needsUpdate (three compiles each side), which bumps its version. Read before, the
+        // signature never matched again and SC11c and SC13 recompiled every 500 ms while warm.
+        compiled = signature();
+      } else {
+        // mid-journey: a few objects per frame (one task was 66–98 ms on Low, step 8)
+        const s0 = performance.now();
+        const { issued, linked } = compileChapterInFrames(
+          gl,
+          camera,
+          group,
+          environment,
+          outputs,
+          () => live,
+        );
+        pending = issued.then((complete) => {
+          performance.measure(`warm:${id}:compile-sliced`, { start: s0 });
+          // as above, read once every object has been issued; dropped half-way: try again
+          if (complete) compiled = signature();
+          return linked;
+        });
+      }
       void pending
         .then(async () => {
           if (!wanted()) return;
-          const index = chapters.findIndex((c) => c.id === id);
-          const opening = useJourneyStore.getState().activeIndex === 0 && index <= OPENING_LAST;
           if (opening) {
             // behind the start gate: all at once, and a real draw (primeChapter)
             uploadTextures(gl, group);
@@ -356,12 +440,14 @@ function OverlayLayer({ links }: { links: DirectorLinks }) {
   useEffect(() => {
     if (!layer.current) return;
     const stopFit = fitCards(layer.current);
-    const stopPaint = prepaintCards(layer.current, overlayStyles.prepaint ?? 'prepaint');
+    const stopPaint = prepaintCards(layer.current, overlayStyles.prepaint ?? 'prepaint', () =>
+      links.overlays.values(),
+    );
     return () => {
       stopFit();
       stopPaint();
     };
-  }, []);
+  }, [links]);
   return (
     <div ref={layer} className={overlayStyles.layer}>
       {overlayDefs.map((def) => (
@@ -671,6 +757,12 @@ function JourneyCanvas() {
     : [];
   // Low tier has no post chain; it gets a minimal one only while art-style chapters are near.
   const lowStyle = tier !== 'balanced' && mounted.some((c) => c.act === 'beyond');
+  // ...and mounts it a chapter earlier, switched off, so its merged effect shader links in the
+  // background (WarmComposer) instead of on its first frame (Low: 100–200 ms at SC09b t 0.04)
+  const styleNear =
+    tier !== 'balanced' &&
+    assetsReady &&
+    chapters.some((c, i) => c.act === 'beyond' && Math.abs(i - activeIndex) <= WARM_WINDOW + 1);
   const composer = tier === 'balanced' || lowStyle;
   // Off Balanced the post chain comes and goes with the warm window, and every mounted chapter
   // switches between the two program variants when it does (Low: 458 ms at SC09 as SC10 came near).
@@ -700,7 +792,7 @@ function JourneyCanvas() {
             el.addEventListener('webglcontextrestored', () => setWebgl('ok'));
           }}
         >
-          <ToneMappingOwner composer={composer} />
+          <ToneMappingOwner composer={composer} mounted={false} />
           <StyleSync frame={frame} effect={styleRef} lensAhead={tier === 'balanced'} />
           <LensSync effect={lensRef} />
           <Director master={master.state} frame={frame} links={links} />
@@ -730,13 +822,16 @@ function JourneyCanvas() {
               <StyleBlend ref={styleRef} />
             </EffectComposer>
           )}
-          {lowStyle && (
-            <EffectComposer ref={composerRef} multisampling={0}>
+          {styleNear && <WarmComposer composer={composerRef} when={!lowStyle} />}
+          {styleNear && (
+            <EffectComposer ref={composerRef} enabled={lowStyle} multisampling={0}>
               <Lens ref={lensRef} />
               <ToneMapping mode={ToneMappingMode.AGX} />
               <StyleBlend ref={styleRef} />
             </EffectComposer>
           )}
+          {/* again after the composers: their mount forces NoToneMapping (see ToneMappingOwner) */}
+          <ToneMappingOwner composer={composer} mounted={tier === 'balanced' || styleNear} />
         </Canvas>
       </div>
       <OverlayLayer links={links} />

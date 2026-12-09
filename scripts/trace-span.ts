@@ -1,7 +1,8 @@
 /**
  * Chrome trace of one stretch of the journey, GPU process included, summarised by thread: for
  * stalls where the main thread is idle (measure-freezes "LoAF … blocking 0").
- *   node scripts/trace-span.ts <chapter> <fromT> <toT> [--out=trace.json] [--low]
+ *   node scripts/trace-span.ts <chapter> <fromT> <toT> [--out=trace.json] [--low] [--css=RULES]
+ * --css=RULES: extra CSS for the run, to find which element a GPU pipeline belongs to.
  * Scrolls to the chapter's fromT, then wheels steadily to toT while tracing, and prints the
  * longest top-level tasks of every thread that overlap a frame over 50 ms.
  */
@@ -13,6 +14,7 @@ import { buildTrack, classifyAspect } from '../src/engine/scroll/resolver.ts';
 const [id, from, to] = process.argv.slice(2, 5);
 const out = process.argv.find((a) => a.startsWith('--out='))?.slice(6);
 const low = process.argv.includes('--low');
+const css = process.argv.find((a) => a.startsWith('--css='))?.slice(6);
 const viewport = { width: 1440, height: 900 };
 const track = buildTrack(chapters, classifyAspect(viewport.width, viewport.height));
 const seg = track.segments.find((s) => s.id === id);
@@ -34,6 +36,14 @@ await context.addInitScript(() => {
   };
   requestAnimationFrame(tick);
 });
+if (css)
+  await context.addInitScript((rules) => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const el = document.createElement('style');
+      el.textContent = rules;
+      document.head.append(el);
+    });
+  }, css);
 const page = await context.newPage();
 await page.goto('http://localhost:4173/?gate=off');
 await page.waitForSelector('canvas');
@@ -52,7 +62,7 @@ const events: unknown[] = [];
 cdp.on('Tracing.dataCollected', (e: { value: unknown[] }) => events.push(...e.value));
 await cdp.send('Tracing.start', {
   categories:
-    'toplevel,gpu,gpu.service,viz,cc,blink,v8.execute,disabled-by-default-devtools.timeline,disabled-by-default-gpu.service,disabled-by-default-gpu.device',
+    'toplevel,gpu,gpu.service,viz,cc,blink,v8.execute,disabled-by-default-devtools.timeline,disabled-by-default-gpu.service,disabled-by-default-gpu.device,skia,skia.gpu,disabled-by-default-skia,disabled-by-default-skia.gpu,gpu.dawn,disabled-by-default-gpu.dawn,gpu.angle,disabled-by-default-gpu.angle',
   transferMode: 'ReportEvents',
 });
 const timeOrigin = await page.evaluate(() => performance.timeOrigin);

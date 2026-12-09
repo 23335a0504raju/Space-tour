@@ -157,6 +157,107 @@ export async function compileChapter(
   pinPrograms(gl);
 }
 
+/**
+ * compileChapter, a few objects per frame (step 8, 2026-12-09). The synchronous half of
+ * compileAsync (building every program's source and key, creating the GL objects) ran for a whole
+ * chapter in one task: 66–98 ms on Low, which compiles for two outputs (SC11c's warm-up as a hitch
+ * in SC11b, SC07's in SC06; measure-freezes --low --why, `compile-sync`).
+ *
+ * `compile(object, camera, scene)` takes its lights from `scene` and from `object`'s own subtree,
+ * and each program's key from the real object and material, so each renderable can be compiled on
+ * its own against a stage holding copies of the chapter's visible lights: the same programs as
+ * compiling the whole group. Keepers go first (see makeKeepers). `issued` resolves when every
+ * object has been handed to the renderer (true) or the work was dropped (false: `alive()` turned
+ * false); `linked` when the programs issued have linked. A chapter with a light inside one of its
+ * renderables falls back to the one-task compile (its lights would count twice).
+ */
+export function compileChapterInFrames(
+  gl: THREE.WebGLRenderer,
+  camera: THREE.Camera,
+  group: THREE.Group,
+  environment: THREE.Texture | null,
+  outputs: readonly Output[],
+  alive: () => boolean,
+): { issued: Promise<boolean>; linked: Promise<void> } {
+  const renderable = (o: THREE.Object3D) =>
+    Boolean(
+      ((o as THREE.Mesh).isMesh ||
+        (o as THREE.Points).isPoints ||
+        (o as THREE.Line).isLine ||
+        (o as THREE.Sprite).isSprite) &&
+      (o as THREE.Mesh).material,
+    );
+  // the top renderables: compiling one covers its subtree, so nested ones are not repeated
+  const roots: THREE.Object3D[] = [];
+  let lightInside = false;
+  const walk = (o: THREE.Object3D, under: boolean) => {
+    const here = !under && renderable(o);
+    if (here) roots.push(o);
+    if (under && (o as THREE.Light).isLight) lightInside = true;
+    for (const c of o.children) walk(c, under || here);
+  };
+  walk(group, false);
+  if (lightInside) {
+    const linked = compileChapter(gl, camera, group, environment, outputs);
+    return { issued: Promise.resolve(true), linked };
+  }
+  // the lights the chapter is drawn with (as compileChapter gathers them, group counted visible)
+  const rig = new THREE.Group();
+  const wasVisible = group.visible;
+  group.visible = true;
+  group.traverseVisible((o) => {
+    if ((o as THREE.Light).isLight) rig.add(o.clone(false));
+  });
+  group.visible = wasVisible;
+  const holder = makeKeepers(group);
+  const fresh = holder ? [...holder.children] : [];
+  const items = [...fresh, ...roots];
+  const pending: Promise<unknown>[] = [];
+  let done = 0;
+  const issued = inFrames(
+    items,
+    (batch) => {
+      const previous = gl.getRenderTarget();
+      const previousToneMapping = gl.toneMapping;
+      stage.environment = environment;
+      stage.add(rig);
+      try {
+        for (const output of outputs) {
+          gl.setRenderTarget(output.target);
+          gl.toneMapping = output.toneMapping;
+          for (const o of batch)
+            pending.push(gl.compileAsync(o, camera, stage).catch(() => undefined));
+        }
+      } finally {
+        stage.remove(rig);
+        stage.environment = null;
+        gl.toneMapping = previousToneMapping;
+        gl.setRenderTarget(previous);
+      }
+      done += batch.length;
+    },
+    alive,
+    4,
+    1,
+    // one object per batch: most reuse a program (microseconds), some create two (milliseconds),
+    // so an average sized a batch of a dozen new programs into one frame (56 ms, SC11b on Low)
+    1,
+  ).then((complete) => {
+    // keepers never compiled are forgotten, so the next warm-up makes them again
+    for (const k of fresh.slice(done)) {
+      kept.delete(k.userData.keeperKey as string);
+      keepers.splice(keepers.indexOf(k), 1);
+    }
+    for (const light of rig.children) (light as THREE.Light).dispose();
+    return complete;
+  });
+  const linked = issued.then(async () => {
+    await Promise.all(pending);
+    pinPrograms(gl);
+  });
+  return { issued, linked };
+}
+
 /** Materials already kept, by their shader source pair (one keeper per distinct program). */
 const kept = new Set<string>();
 const keepers: THREE.Object3D[] = [];
@@ -183,6 +284,7 @@ function makeKeepers(group: THREE.Group): THREE.Group | null {
     const keeper = mesh.clone(false) as THREE.Mesh;
     keeper.material = material.clone();
     keeper.matrixAutoUpdate = false;
+    keeper.userData = { keeperKey: key };
     fresh.push(keeper);
   });
   if (!fresh.length) return null;
