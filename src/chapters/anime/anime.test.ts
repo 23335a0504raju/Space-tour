@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createShotState } from '../../engine/camera/shots.ts';
-import { crossingShot, styleAt as crossingStyle } from '../crossing/crossing.ts';
+import {
+  crossingShot,
+  shipY as crossingY,
+  shipZ as crossingZ,
+  styleAt as crossingStyle,
+} from '../crossing/crossing.ts';
 import { AREAS, LANDMARKS, TRAVEL, areaShot, shipZ } from './anime.ts';
 import type { AreaId } from './anime.ts';
 
@@ -23,7 +28,8 @@ describe('SC11 anime universe', () => {
     // the crossing's last camera, relative to its ship, equals the area's first, relative to its own
     expect(start.position.x).toBeCloseTo(end.position.x, 6);
     expect(start.position.y).toBeCloseTo(end.position.y, 6);
-    expect(start.position.z - shipZ(0)).toBeCloseTo(end.position.z - shipZ(1), 6);
+    expect(start.position.z - shipZ(0)).toBeCloseTo(end.position.z - crossingZ(1), 6);
+    expect(crossingY(1)).toBe(0);
     expect(crossingStyle(1)).toBeCloseTo(2, 6);
   });
   it('at each rest point the landmark is in front of the camera and off to the panel-free side', () => {

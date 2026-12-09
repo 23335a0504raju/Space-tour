@@ -3,7 +3,6 @@ import { sampleKeys } from '../../engine/camera/shots.ts';
 import type { ShotKey, ShotState } from '../../engine/camera/shots.ts';
 import { CHASE_09_10 } from '../handoff.ts';
 import { OUTER_PASS } from '../space/tour.ts';
-import { GATE } from '../crossing/crossing.ts';
 
 /**
  * sc09b-outer · The Outer Planets (docs/REALISM_PLAN.md step 4c; pure, unit-tested). Between Saturn
@@ -16,8 +15,6 @@ import { GATE } from '../crossing/crossing.ts';
 export const TRAVEL = 300;
 export const shipZ = (t: number) => -Math.min(1, Math.max(0, t)) * TRAVEL;
 
-/** SC10's black hole, carried into this frame: GATE.z ahead of where the ship ends. */
-export const HOLE_AHEAD: readonly [number, number, number] = [0, 0, shipZ(1) + GATE.z];
 /** The hole is drawn only for the last stretch, after Neptune has gone behind (out of shot before). */
 export const HOLE_FROM = 0.9;
 

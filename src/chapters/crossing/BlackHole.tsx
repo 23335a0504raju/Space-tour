@@ -12,7 +12,7 @@ import {
 import type { JourneyFrame } from '../contract.ts';
 
 /**
- * The black hole shared by SC10 (The Crossing) and SC12 (The Return): a camera-facing quad with
+ * SC12's (The Return) black hole (SC10 has the ray-traced one, Gargantua.tsx): a camera-facing quad with
  * the horizon, photon ring and lensed accretion disk (`createBlackHoleMaterial`), and the fall
  * (`createFallMaterial`) that takes over once the camera is swallowed. Everything is a pure
  * function of the camera position and `open(t)`; only the disk rotation and light flow use the
@@ -121,44 +121,5 @@ export function BlackHole({
         </mesh>
       </group>
     </>
-  );
-}
-
-/**
- * The same black hole seen from far away, for the chapter before (SC09, handoff.ts): the shader
- * at SC10's opening size and brightness, facing the camera. It never owns the lens: at this
- * distance SC10's Einstein ring is about 3 % of the screen height.
- */
-export function DistantBlackHole({
-  position,
-  radius,
-  size,
-  open,
-}: {
-  position: readonly [number, number, number];
-  /** apparent radius (SC10 at t = 0) */
-  radius: number;
-  /** the radius its quad is built for (SC10's full hole) */
-  size: number;
-  open: number;
-}) {
-  const low = useJourneyStore((s) => s.tier !== 'balanced');
-  const hole = useMemo(() => createBlackHoleMaterial(low), [low]);
-  useDisposeOnUnmount(hole);
-  const quad = useRef<THREE.Mesh>(null);
-  useFrame(({ clock, camera }) => {
-    hole.uniforms['uOpen']!.value = open;
-    hole.uniforms['uFade']!.value = 1;
-    hole.uniforms['uTime']!.value = clock.elapsedTime;
-    if (quad.current) {
-      quad.current.quaternion.copy(camera.quaternion);
-      quad.current.scale.setScalar(radius / size);
-    }
-  });
-  const side = size * BLACK_HOLE_EXTENT * 2;
-  return (
-    <mesh ref={quad} position={[...position]} material={hole} renderOrder={5}>
-      <planeGeometry args={[side, side]} />
-    </mesh>
   );
 }

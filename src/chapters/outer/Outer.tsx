@@ -10,9 +10,9 @@ import { TourPlanets } from '../space/TourPlanets.tsx';
 import type { TourBody } from '../space/TourPlanets.tsx';
 import { outerPose } from '../space/tour.ts';
 import { SUN } from '../outbound/outbound.ts';
-import { DistantBlackHole } from '../crossing/BlackHole.tsx';
-import { HOLE_RADIUS, gateOpen, holeRadiusAt } from '../crossing/crossing.ts';
-import { HOLE_AHEAD, HOLE_FROM, outerShot, shipZ } from './outer.ts';
+import { Gargantua } from '../crossing/Gargantua.tsx';
+import { HOLE_DIST_START, gateOpen } from '../crossing/crossing.ts';
+import { HOLE_FROM, outerShot, shipZ } from './outer.ts';
 
 /**
  * sc09b-outer · The Outer Planets (REALISM_PLAN step 4c): deep-blue Neptune passing huge beside the
@@ -22,11 +22,18 @@ const BODIES: readonly TourBody[] = ['saturn', 'neptune'];
 const ENGINE = { current: 0.45 };
 const KEY = new THREE.Vector3(...LIGHT_10.direction).normalize().multiplyScalar(300);
 
+const holeDist = () => HOLE_DIST_START;
+const holeOpen = () => gateOpen(0);
+/** It comes up once Neptune has gone behind (out of shot before). */
+const holeFade = (t: number) => {
+  const x = Math.min(1, Math.max(0, (t - HOLE_FROM) / 0.05));
+  return x * x * (3 - 2 * x);
+};
+
 function OuterScene({ id, frame }: ChapterSceneProps) {
   const ship = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
-  const hole = useRef<THREE.Group>(null);
   const tourShip = useMemo(
     () => (out: THREE.Vector3) => {
       out.set(0, 0, shipZ(frame.t));
@@ -42,7 +49,6 @@ function OuterScene({ id, frame }: ChapterSceneProps) {
     ship.current?.position.set(0, 0, z);
     light.current?.position.set(KEY.x, KEY.y, KEY.z + z);
     target.position.set(0, 0, z);
-    if (hole.current) hole.current.visible = frame.t >= HOLE_FROM;
   });
   return (
     <group>
@@ -56,15 +62,8 @@ function OuterScene({ id, frame }: ChapterSceneProps) {
       <primitive object={target} />
       <hemisphereLight args={[LIGHT_10.sky, LIGHT_10.ground, LIGHT_10.ambient]} />
       <TourPlanets bodies={BODIES} ship={tourShip} sun={SUN} active={isActive} lateral={lateral} />
-      <group ref={hole} visible={false}>
-        <DistantBlackHole
-          position={HOLE_AHEAD}
-          // SC10 opens with the lens already magnifying the hole about 1.6×; match its apparent size
-          radius={holeRadiusAt(0) * 1.6}
-          size={HOLE_RADIUS}
-          open={gateOpen(0)}
-        />
-      </group>
+      {/* SC10's black hole as a ring far ahead (the same ray-traced pass and distance as SC10's start) */}
+      <Gargantua id={id} frame={frame} distAt={holeDist} openAt={holeOpen} fadeAt={holeFade} />
       <HelVela ref={ship} engine={ENGINE} rotation={[0, -Math.PI / 2, 0]} />
     </group>
   );

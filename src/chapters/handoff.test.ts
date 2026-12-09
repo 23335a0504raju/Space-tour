@@ -9,8 +9,14 @@ import { EARTH as SC06_EARTH, shipZ as sunriseZ, sunriseShot } from './sunrise/s
 import { ORBIT_EARTH_FROM_SHIP, ascentShot, shipPose } from './ascent/ascent.ts';
 import { jupiterShip, jupiterShot } from './jupiter/jupiter.ts';
 import { saturnShip, saturnShot } from './saturn/saturn.ts';
-import { HOLE_AHEAD, outerShot, shipZ as outerZ } from './outer/outer.ts';
-import { GATE, crossingShot, shipZ as crossingZ } from './crossing/crossing.ts';
+import { outerShot, shipZ as outerZ } from './outer/outer.ts';
+import {
+  HOLE_DIR,
+  HOLE_DIST_START,
+  crossingShot,
+  holeDistAt,
+  shipZ as crossingZ,
+} from './crossing/crossing.ts';
 import type { Vec3 } from './handoff.ts';
 import { departureShot } from './greybox/departure.ts';
 import { ORDER, areaShot } from './anime/anime.ts';
@@ -204,16 +210,17 @@ describe('continuous flight between chapters (handoff.ts)', () => {
   });
 
   it('the outer planets end on exactly the picture SC10 opens with: ship, camera and the black hole', () => {
-    const end = picture(shot(outerShot, 1), new THREE.Vector3(0, 0, outerZ(1)), v(HOLE_AHEAD));
-    const start = picture(
-      shot(crossingShot, 0),
-      new THREE.Vector3(0, 0, crossingZ(0)),
-      v([0, 0, GATE.z]),
-    );
+    // the hole is a sky object (crossing/Gargantua.tsx): a fixed direction, the same distance
+    const far = (s: ReturnType<typeof shot>) => s.position.clone().addScaledVector(HOLE_DIR, 1e6);
+    const a = shot(outerShot, 1);
+    const b = shot(crossingShot, 0);
+    const end = picture(a, new THREE.Vector3(0, 0, outerZ(1)), far(a));
+    const start = picture(b, new THREE.Vector3(0, 0, crossingZ(0)), far(b));
     close(end.look, start.look);
     close(end.ship, start.ship);
     close(end.planet, start.planet);
     expect(end.fov).toBeCloseTo(start.fov, 6);
+    expect(holeDistAt(0)).toBeCloseTo(HOLE_DIST_START, 6);
   });
 
   it('the ship keeps moving through each boundary (no stop at the cut)', () => {

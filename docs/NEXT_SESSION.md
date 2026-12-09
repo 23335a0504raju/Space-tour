@@ -1,20 +1,14 @@
-# Next session: full context and tasks (updated 2026-12-08)
+# Next session: full context and tasks (updated 2026-12-09)
 
 > **Current work: `docs/REALISM_PLAN.md`** (the real solar-system tour, then the black hole and the
 > Milky Way). One step at a time; show Raju frames and **stay on a step until he approves it**.
 >
-> **State at 2026-12-08 (end of session):** main pushed with steps 0, 1, 2, 3, 4a, 4b, 4c and 3b's
-> softer scroll glide. The tour: Earth → Moon → Mars → belt → Jupiter → Saturn → Uranus → Neptune →
-> Pluto (`src/chapters/space/`: `scale.ts` real proportions, `tour.ts` placement and passes,
-> `TourPlanets.tsx` scaled-space drawing, `planets.ts` looks, `between.ts` dust and distant-planet
-> points; `src/shaders/planet.ts`), then the old black hole (SC10). New chapter `sc09b-outer`.
-> Planets pass on the starboard side in front of the galactic core; the Sun is behind-left
-> (`LIGHT_07`).
->
-> **Next, first task (Raju):** the legs Earth → Moon and Moon → Mars still look blank. Fill them with
-> real, recognisable things a ship would pass (satellites, a space station, probes...), not flat
-> lights. Then step 5 (cards on their planets), 6 (black hole after his Interstellar-style
-> references), 7 (Milky Way), 8 (performance: SC04 hitches from the 4K sky source upload).
+> **State at 2026-12-09:** steps 0-6 approved by Raju. Step 7 (the Milky Way: out of the hole, the
+> galaxy whole overhead, down to SC11a; `src/shaders/galaxy.ts`, `crossing/GalaxySky.tsx`) is built
+> and waiting for review, together with the disc-skim shot Raju asked to add to step 6 (his
+> Interstellar still: low over the disc, shadow edge upper left, ship a speck mid-frame; `holePosAt`,
+> `diveShip`, `uDetail` in `gargantua.ts`). SC10 is 3.6 screens. Not committed.
+> Next after approval: step 8 (performance).
 >
 > **Decided and rejected (2026-12-08):** comets drawn as flat billboards (read as a searchlight
 > beam: removed); bright glowing points for distant planets (now small solid points); letterbox
