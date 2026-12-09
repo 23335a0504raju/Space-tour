@@ -20,6 +20,10 @@ import * as THREE from 'three';
  *           approach; off that line for the skim over the disc (2026-12-09)
  *   uDetail 0..1 the disc's fine turbulence, for shots close over it (0 keeps the far look)
  *   uPix    radians per pixel, so the fine turbulence stops where a pixel covers it
+ *   uLensSky 0..1 whether the bent sky round the hole is drawn (0 over SC12's painted sky: the
+ *           painted world is not lensed, only the hole and its disc are drawn over it)
+ * The pass writes its coverage into the depth buffer just short of the far plane (1 - 2e-6 * cover;
+ * cleared space is 1): the style pass reads it to keep the hole's real colours in a painted world.
  *   uOpen   0..1 disc brightness (ignition)
  *   uFade   0..1 the whole pass (alpha and colour)
  */
@@ -48,6 +52,7 @@ const fragment = (low: boolean) => /* glsl */ `
   uniform vec3 uCamPos;
   uniform float uDetail;
   uniform float uPix;
+  uniform float uLensSky;
   uniform float uOpen;
   uniform float uFade;
   uniform float uTime;
@@ -205,13 +210,15 @@ const fragment = (low: boolean) => /* glsl */ `
     // where the light was barely bent, let the ordinary sky (photo and star points) show instead
     vec3 vf = normalize(v);
     float dev = acos(clamp(dot(vf, d), -1.0, 1.0));
-    float bent = hole ? 1.0 : smoothstep(0.0015, 0.006, dev);
+    float bent = hole ? 1.0 : smoothstep(0.0015, 0.006, dev) * uLensSky;
     float alpha = max(bent, 1.0 - trans);
     vec3 sky = hole ? vec3(0.0) : skyAt(vf);
     vec3 rgb = col + trans * sky * bent;
     vec4 o = vec4(rgb, alpha) * uFade;
     if (any(isnan(o)) || any(isinf(o))) o = vec4(0.0, 0.0, 0.0, uFade);
     gl_FragColor = o;
+    // coverage for the style pass (see above); behind anything nearer the depth test drops it
+    gl_FragDepth = 1.0 - 2e-6 * clamp(o.a, 0.0, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -226,6 +233,7 @@ export function createGargantuaMaterial(low: boolean, sky: THREE.Texture) {
       uCamPos: { value: new THREE.Vector3(0, 0, 40) },
       uDetail: { value: 0 },
       uPix: { value: 0.001 },
+      uLensSky: { value: 1 },
       uOpen: { value: 1 },
       uFade: { value: 1 },
       uTime: { value: 0 },
@@ -235,7 +243,7 @@ export function createGargantuaMaterial(low: boolean, sky: THREE.Texture) {
     vertexShader: vertex,
     fragmentShader: fragment(low),
     transparent: true,
-    depthWrite: false,
+    depthWrite: true,
     depthTest: true,
     // premultiplied: rgb is light, alpha how much of the ordinary sky it replaces
     blending: THREE.CustomBlending,

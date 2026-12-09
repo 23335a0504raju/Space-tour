@@ -10,12 +10,11 @@ import { HelVela } from '../ship/HelVela.tsx';
 import { LIGHT_10, TRAVEL_STARS, smooth } from '../handoff.ts';
 import { TRAVEL_SKY } from '../space/skyFrame.ts';
 import { DeepSky } from '../space/DeepSky.tsx';
-import { createFallMaterial } from '../../shaders/crossing.ts';
+import { Fall } from './Fall.tsx';
 import { Gargantua } from './Gargantua.tsx';
 import { GalaxySky } from './GalaxySky.tsx';
 import { SolarSystem } from './SolarSystem.tsx';
 import {
-  GATE,
   TUNNEL,
   T_IN,
   T_MOUTH,
@@ -88,42 +87,10 @@ function EdgeDust({ id, frame }: ChapterSceneProps) {
   return <points geometry={geo} material={mat} frustumCulled={false} />;
 }
 
-/**
- * The fall (createFallMaterial): inside the horizon, a dark void with thin shifted streaks and the
- * light at the far end. It fades in once the camera is in and goes as the camera nears the mouth.
- */
-function Fall({ id, frame }: ChapterSceneProps) {
-  const fall = useMemo(() => createFallMaterial(), []);
-  useDisposeOnUnmount(fall);
-  const group = useRef<THREE.Group>(null);
-  const length = TUNNEL.start - TUNNEL.end;
-  useFrame(({ camera, clock }) => {
-    fall.uniforms['uTime']!.value = clock.elapsedTime;
-    if (frame.id !== id || !group.current) return;
-    const inside = 1 - smooth((GATE.z - camera.position.z) / length / 0.15 - 0.85 / 0.15);
-    const reveal = span(frame.t, T_IN, T_IN + 0.04) * inside * spaceSkyAt(frame.t);
-    fall.uniforms['uReveal']!.value = reveal;
-    // the walls stand (black) from the moment the camera is in, so nothing beyond shows but through
-    // the mouth; the streaks and the light fade in on them
-    // only while the camera is in it: after the mouth the camera drops back past the tunnel's z
-    // (outside it) and its walls would draw over the scene
-    group.current.visible = frame.t >= T_IN && frame.t <= T_MOUTH && inside > 0.002;
-  });
-  return (
-    <group ref={group} visible={false}>
-      <mesh
-        position={[0, 0, (TUNNEL.start + TUNNEL.end) / 2]}
-        rotation={[Math.PI / 2, 0, 0]}
-        material={fall}
-        renderOrder={-10}
-      >
-        <cylinderGeometry args={[TUNNEL.radius, TUNNEL.radius, length, 48, 1, true]} />
-      </mesh>
-    </group>
-  );
-}
-
 const span = (t: number, a: number, b: number) => smooth((t - a) / (b - a));
+/** The fall (Fall.tsx) from the black of the horizon to the mouth. */
+const fallShown = (t: number) => t >= T_IN && t <= T_MOUTH;
+const fallReveal = (t: number) => span(t, T_IN, T_IN + 0.036) * spaceSkyAt(t);
 const SHIP_TURN = new THREE.Euler(0, -Math.PI / 2, 0);
 
 function CrossingScene({ id, frame }: ChapterSceneProps) {
@@ -214,7 +181,7 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
       <primitive object={sunTarget} />
       <hemisphereLight args={[LIGHT_10.sky, LIGHT_10.ground, LIGHT_10.ambient]} />
 
-      <Fall id={id} frame={frame} />
+      <Fall id={id} frame={frame} tunnel={TUNNEL} shownAt={fallShown} revealAt={fallReveal} />
 
       {/* the world beyond: a big warm sun and painted clouds */}
       <group ref={beyond} visible={false} position={[0, 0, BEYOND_DZ]}>

@@ -11,6 +11,10 @@ import { LENS_WARP, lensState } from './lens.ts';
  * Ink comes from the shape of things (scene depth): outlines and raised corners, never the colour
  * noise of a texture. Where there is no shape to draw (open space, the return tunnel's light),
  * uColourInk makes it follow colour boundaries instead.
+ * uKeep 1 keeps the real picture wherever the black hole pass covers (SC12: a window from the
+ * painted world into real space, whose black and gold would be painted violet and flat orange).
+ * The hole writes its coverage as depth just short of the far plane (gargantua.ts), so only its own
+ * pixels are kept: the ship and planets in front of it are nearer and stay painted.
  * It runs after tone mapping, on the final image, and is a pure function of `uStyle`, which the
  * Director derives from scroll progress, so the transition reverses exactly.
  */
@@ -27,6 +31,7 @@ const fragment = /* glsl */ `
   // the black hole's lens (centre, radius, aspect) when it runs in an earlier pass: the depth is
   // then unbent, and must be read where the picture came from. Radius 0 otherwise.
   uniform vec4 uLens;
+  uniform float uKeep;
   ${LENS_WARP}
 
   float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -147,6 +152,11 @@ const fragment = /* glsl */ `
     float k1 = clamp(uStyle, 0.0, 1.0);
     float k2 = clamp(uStyle - 1.0, 0.0, 1.0);
     vec3 outRgb = mix(mix(inputColor.rgb, lineArt, k1), cel, k2);
+    if (uKeep > 0.0) {
+      float dk = readDepth(uv);
+      float cover = dk > 0.999996 ? clamp((1.0 - dk) / 2e-6, 0.0, 1.0) : 0.0;
+      outRgb = mix(outRgb, inputColor.rgb, cover * uKeep);
+    }
     // the clouds' mark is consumed here: the page behind the canvas is near-black, so opaque output
     // looks the same everywhere else
     outputColor = vec4(outRgb, 1.0);
@@ -159,6 +169,12 @@ const fragment = /* glsl */ `
  * the style pass ran before tone mapping and every painted colour came out grey. Declaring the same
  * attribute here (and on the lens) keeps the written order.
  */
+/**
+ * Whether the style pass keeps the black hole's real picture (see uKeep). The owner sets it while
+ * its chapter is the active one and clears it when it is not.
+ */
+export const keepState = { on: 0, owner: '' };
+
 export class OrderedToneMappingEffect extends ToneMappingEffect {
   constructor(options?: ConstructorParameters<typeof ToneMappingEffect>[0]) {
     super(options);
@@ -179,6 +195,7 @@ export class StyleBlendEffect extends Effect {
         ['uBackdrop', new Uniform(0)],
         ['uColourInk', new Uniform(0)],
         ['uLens', new Uniform(new Vector4(0.5, 0.5, 0, 1.6))],
+        ['uKeep', new Uniform(0)],
       ]),
     });
   }
@@ -214,5 +231,7 @@ export class StyleBlendEffect extends Effect {
   override update(): void {
     const lens = this.uniforms.get('uLens')?.value as Vector4 | undefined;
     lens?.set(lensState.x, lensState.y, this.lensAhead ? lensState.re : 0, lensState.aspect);
+    const keep = this.uniforms.get('uKeep');
+    if (keep) keep.value = keepState.on;
   }
 }

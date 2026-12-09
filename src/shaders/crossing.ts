@@ -56,137 +56,110 @@ export function createTunnelMaterial() {
 }
 
 /**
- * SC10 black hole (Interstellar / Gargantua look), drawn on one camera-facing quad. Units are
- * horizon radii. An analytic approximation, not a ray tracer: a black horizon, a thin photon
- * ring, the near half of a tilted accretion disk crossing in front, and the far half bent over
- * the top and bottom (the lensed image), with Keplerian shear and a doppler-bright left side.
- * Output is premultiplied: rgb is emission, alpha is the horizon's coverage (it hides what is
- * behind, such as the ship being swallowed). Pure function of uniforms: reversible.
- *   uOpen  0..1  how far the disk has ignited (story)
- *   uTime        ambient disk rotation (clock time, no story meaning)
- *   uLow   0|1   one noise octave instead of two
+ * The fall (REALISM_PLAN step 7, redrawn 2026-12-09), used by SC10 and, reversed in story, SC12.
+ * Inside the horizon, as a full-screen pass (per-pixel view direction, nothing faceted): a dark
+ * void with fine streaks of shifted starlight (blue-white ahead, red behind), and the way out, the
+ * tunnel's mouth, as an exact round opening with a gold rim of light. The void is placed at the
+ * depth of the tunnel wall its ray meets, so the ship inside stays in front of it and the world
+ * beyond the mouth (SC12's Earth) is hidden by it and seen only through the opening. As the ship
+ * reaches the mouth the opening widens past the frame and the void falls behind.
+ *   uCamPos  camera (world); the tunnel runs along -z from uStartZ to uEndZ, radius uRadius
+ *   uReveal  0..1 the void's light and the opening fade in after the black of the horizon
  */
-export const BLACK_HOLE_EXTENT = 6.5;
-
-export function createBlackHoleMaterial(low: boolean) {
+export function createFallMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uOpen: { value: 0 },
-      uFade: { value: 1 },
-      uLow: { value: low ? 1 : 0 },
+      uReveal: { value: 0 },
+      uInvProj: { value: new THREE.Matrix4() },
+      uProj: { value: new THREE.Matrix4() },
+      uCamWorld: { value: new THREE.Matrix4() },
+      uCamPos: { value: new THREE.Vector3() },
+      uStartZ: { value: -110 },
+      uEndZ: { value: -150 },
+      uRadius: { value: 11 },
     },
     vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      varying vec2 vNdc;
+      void main() {
+        vNdc = position.xy;
+        gl_Position = vec4(position.xy, 0.999999, 1.0);
+      }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uOpen; uniform float uFade; uniform float uLow; varying vec2 vUv;
-      const float EXT = ${BLACK_HOLE_EXTENT.toFixed(1)};
-      const float INCL = 0.14;
-      const float RIN = 1.55;
-      const float ROUT = 5.3;
+      precision highp float;
+      varying vec2 vNdc;
+      uniform float uTime;
+      uniform float uReveal;
+      uniform mat4 uInvProj;
+      uniform mat4 uProj;
+      uniform mat4 uCamWorld;
+      uniform vec3 uCamPos;
+      uniform float uStartZ;
+      uniform float uEndZ;
+      uniform float uRadius;
+      float hash(float n) { return fract(sin(n * 91.345) * 43758.5453); }
+      void main() {
+        vec4 vp = uInvProj * vec4(vNdc, 1.0, 1.0);
+        vec3 d = normalize(mat3(uCamWorld) * (vp.xyz / vp.w));
+        vec3 c = uCamPos;
+        float dz = abs(d.z) < 1e-5 ? -1e-5 : d.z;
+        // where the ray crosses the mouth's plane, and how far outside (+) or inside (-) the rim,
+        // as an angle: the void is where it is positive
+        float sEnd = (uEndZ - c.z) / dz;
+        float rhoE = length(c.xy + d.xy * sEnd);
+        bool past = c.z < uEndZ;
+        float e;
+        if (!past) e = sEnd > 0.0 ? (rhoE - uRadius) / sEnd : 1.0;
+        else e = sEnd > 0.0 ? (uRadius - rhoE) / sEnd : -1.0;
+        float aa = max(fwidth(e), 1e-4);
+        float inside = 1.0 - smoothstep(-aa, aa, e);
 
-      float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float vnoise(vec3 x){
-        vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-                   mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-      }
-      // disk emission at radius rho, azimuth phi: hot and bright inside, ragged streaks, sheared
-      float disk(float rho, float phi){
-        rho = max(rho, 0.05); // pow() of a negative base is NaN, and one NaN pixel blooms over the frame
-        float edge = smoothstep(RIN, RIN + 0.3, rho) * (1.0 - smoothstep(ROUT - 2.4, ROUT, rho));
-        float prof = pow(RIN / rho, 1.9);
-        float ang = phi + uTime * 0.9 * pow(rho, -1.5);
-        vec3 c = vec3(cos(ang), sin(ang), 0.0) * 2.2 + vec3(0.0, 0.0, rho * 3.2);
-        float n = vnoise(c * 1.4) * 0.6;
-        n += (uLow > 0.5) ? 0.2 : vnoise(c * 4.2) * 0.4;
-        return edge * prof * (0.45 + 1.1 * n);
-      }
-      vec3 heat(float v){
-        // outer deep orange to inner white-gold
-        return mix(vec3(0.95, 0.32, 0.06), vec3(1.0, 0.86, 0.6), clamp(v * 0.9, 0.0, 1.0));
-      }
-      void main(){
-        vec2 p = (vUv * 2.0 - 1.0) * EXT;
-        float r = length(p);
-        // atan(0, 0) is undefined: flying exactly at the centre gave one NaN pixel, which bloom spread
-        // over the whole frame (the black flicker). Nudge off the origin.
-        float phi = atan(p.y, p.x + 1e-4);
-        float dop = 1.0 - 0.5 * clamp(p.x / max(r, 0.001), -1.0, 1.0);
+        // depth: the wall (or an end of the tube) the ray meets, so the ship stays in front and
+        // the world beyond is hidden; the opening is at the far plane
+        float a2 = dot(d.xy, d.xy);
+        float b = dot(c.xy, d.xy);
+        float cc = dot(c.xy, c.xy) - uRadius * uRadius;
+        float disc = b * b - a2 * cc;
+        float sWall = (cc < 0.0 && a2 > 1e-8) ? (-b + sqrt(max(disc, 0.0))) / a2 : 1e6;
+        float sPlane = dz < 0.0 ? sEnd : (uStartZ - c.z) / dz;
+        float sv = past ? max(sEnd, 0.01) : min(sWall, sPlane > 0.0 ? sPlane : 1e6);
+        vec4 clip = uProj * viewMatrix * vec4(c + d * sv, 1.0);
+        float voidDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 0.999999);
+        gl_FragDepth = inside > 0.5 ? 0.999999 : voidDepth;
 
-        // direct disk: the tilted ring seen as a thin ellipse; the far half hides behind the horizon
-        vec2 q = vec2(p.x, p.y / sin(INCL));
-        float rho = length(q);
-        float direct = disk(rho, atan(q.y, q.x + 1e-4));
-        if (p.y > 0.0) direct *= smoothstep(0.98, 1.05, r);
-
-        // lensed image: the far side of the disk bent over the top and under the bottom
-        float lr = RIN + (r - 1.0) * 2.4;
-        float lens = disk(lr, phi) * smoothstep(1.0, 1.05, r) * (1.0 - smoothstep(1.3, 2.3, r)) * 1.6;
-
-        // photon ring and a faint glow hugging the horizon
-        float rx = (r - 1.04) / 0.035;
-        float ring = exp(-rx * rx) * 1.6;
-        float glow = (r > 1.0) ? exp(-(r - 1.0) * 3.5) * 0.18 : 0.0;
-
-        float e = (direct + lens) * dop;
-        vec3 col = heat(e) * e * 1.25 + vec3(1.0, 0.9, 0.75) * (ring + glow);
-        col *= uOpen * uFade;
-        // the horizon itself: opaque black, hides everything behind it; the near disk passes in front
-        float cover = (1.0 - smoothstep(0.985, 1.0, r)) * uFade;
-        if (p.y < 0.0) cover *= 1.0 - smoothstep(0.0, 0.01, direct);
-        vec4 outc = vec4(col * (1.0 - smoothstep(EXT * 0.8, EXT, r)), cover);
-        if (any(isnan(outc)) || any(isinf(outc))) outc = vec4(0.0, 0.0, 0.0, cover);
-        gl_FragColor = outc;
+        // streaks: thin lines at scattered angles round the axis, flowing outward (we fall forward)
+        float th = acos(clamp(-d.z, -1.0, 1.0));
+        float psi = atan(d.y, d.x + 1e-5) / 6.2831853 + 0.5;
+        float lanes = 140.0;
+        float lane = floor(psi * lanes);
+        float h = hash(lane);
+        float across = abs(fract(psi * lanes) - 0.5);
+        float w = max(fwidth(psi * lanes), 1e-4);
+        float line = 1.0 - smoothstep(0.0, w * 1.2, across - 0.02);
+        float s = log(max(tan(th * 0.5), 1e-3));
+        float along = fract(s * (0.7 + h) - uTime * (0.25 + h * 0.45) + hash(lane + 7.0));
+        float streak = step(0.72, h) * line * smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.12, 0.55, along));
+        // fainter by the opening's rim (its light swamps them), where the lanes meet ahead, and behind
+        streak *= smoothstep(0.02, 0.2, e) * smoothstep(0.04, 0.3, th) * (1.0 - smoothstep(2.4, 3.0, th));
+        vec3 shift = mix(vec3(0.72, 0.86, 1.0), vec3(1.0, 0.45, 0.18), smoothstep(0.6, 2.2, th));
+        vec3 voidc = shift * streak * (0.35 + 0.65 * h);
+        // light from the way out: a bright rim, spilling a little onto the void and into the opening
+        float rim = exp(-pow(e / 0.012, 2.0));
+        float spill = exp(-max(e, 0.0) / 0.05) * 0.14;
+        float glow = exp(-max(-e, 0.0) / 0.05) * 0.3;
+        vec3 light = vec3(1.0, 0.84, 0.62) * (rim * 2.4 + mix(spill, glow, inside));
+        vec3 rgb = (voidc * (1.0 - inside) + light) * uReveal;
+        float alpha = mix(1.0, 1.0 - uReveal, inside);
+        vec4 o = vec4(rgb, alpha);
+        if (any(isnan(o)) || any(isinf(o))) o = vec4(0.0, 0.0, 0.0, 1.0);
+        gl_FragColor = o;
       }`,
     transparent: true,
     depthWrite: false,
+    depthTest: true,
     blending: THREE.CustomBlending,
     blendEquation: THREE.AddEquation,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneMinusSrcAlphaFactor,
-  });
-}
-
-/**
- * The fall: inside the horizon the sky is gone. A dark void with a few thin, red-shifted streaks of
- * starlight behind us and blue-shifted ones ahead, a faint photon glow where we came in, and a
- * light at the far end that grows as it nears (the way out). uReveal 0..1 fades it in as the
- * camera is swallowed (a pure function of position).
- */
-export function createFallMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uReveal: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uReveal; varying vec2 vUv;
-      float hash(float n){ return fract(sin(n * 91.345) * 43758.5453); }
-      void main(){
-        // v can land a hair outside 0..1 at the cylinder rim; pow() of a negative base is NaN and
-        // one NaN pixel blooms over the whole frame (the intermittent black screen)
-        float v = clamp(vUv.y, 0.0, 1.0);
-        // u = around the tunnel, v = along it (v = 1 at the horizon, v = 0 at the exit)
-        float lane = floor(vUv.x * 64.0);
-        float across = abs(fract(vUv.x * 64.0) - 0.5);
-        float h = hash(lane);
-        float on = step(0.8, h);
-        float along = fract(v * (2.0 + h * 5.0) + uTime * (0.15 + h * 0.4) + hash(lane + 7.0));
-        float streak = on * (1.0 - smoothstep(0.1, 0.2, across)) * smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.08, 0.45, along));
-        vec3 shift = mix(vec3(1.0, 0.42, 0.16), vec3(0.7, 0.85, 1.0), 1.0 - v);
-        vec3 col = shift * streak * 0.9;
-        col += vec3(1.0, 0.5, 0.18) * pow(v, 14.0) * 0.5;
-        float way = pow(1.0 - v, 14.0);
-        col += vec3(1.0, 0.93, 0.8) * way * 3.0;
-        vec3 outc = col * uReveal;
-        if (any(isnan(outc)) || any(isinf(outc))) outc = vec3(0.0);
-        gl_FragColor = vec4(outc, 1.0);
-      }`,
-    side: THREE.BackSide,
-    // a backdrop: drawn first, never occluding the ship or the world beyond
-    depthWrite: false,
-    depthTest: false,
   });
 }

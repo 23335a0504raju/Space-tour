@@ -1,4 +1,5 @@
-import { sampleKeys } from '../../engine/camera/shots.ts';
+import * as THREE from 'three';
+import { createShotState, sampleKeys } from '../../engine/camera/shots.ts';
 import type { ShotKey, ShotState } from '../../engine/camera/shots.ts';
 
 /**
@@ -45,7 +46,10 @@ const rel: ShotKey[] = [
   { t: 0.45, position: [0, 6, 46], target: [0, 0, -50], fov: 68 },
   { t: 0.7, position: [-6, 7, 46], target: [0, 0, -60], fov: 58 },
   // calm: drift out and sideways so the whole planet and the Moon open up
-  { t: 0.85, position: [-14, 6, 48], target: [8, -6, -80], fov: 50 },
+  // (inside the tunnel's radius until past the mouth: the camera must not leave through the wall)
+  { t: 0.85, position: [-5, 5, 48], target: [8, -6, -80], fov: 50 },
+  // just out of the mouth (z < -182): from here it may drift wide
+  { t: 0.9, position: [-8, 5, 50], target: [10, -8, -84], fov: 49 },
   { t: 1, position: [-24, 8, 58], target: [14, -12, -90], fov: 48 },
 ];
 
@@ -56,5 +60,69 @@ export function returnShot(t: number, out: ShotState): void {
   out.target.z += z;
 }
 
-/** The hole swells as the ship leaves the painted sky for it. */
-export const holeRadiusAt = (t: number) => 6 + 10 * span(t, 0, 0.25);
+// ── the hole (the same ray-traced one as SC10, Gargantua.tsx) and the fall home ─────────────
+/**
+ * World units per horizon radius. The hole sits at the gate; it starts small and far (~30 Rs,
+ * clear of SC11c's ringed planet: their rings read as one shape, Raju 2026-12-09) and swells to
+ * full size as the ship heads in, as the old hole did.
+ */
+export const holeScaleAt = (t: number) => 3.5 + 4.5 * span(t, 0, T_GATE);
+/**
+ * The painted world is not lensed: over the painted sky only the hole and its disc are drawn. The
+ * bent real sky comes in as the gate is passed, while the painted sky is still behind it.
+ */
+export const lensSkyAt = (t: number) => span(t, T_GATE, T_GATE + 0.025);
+const GATE_POS = new THREE.Vector3(0, 0, GATE.z);
+const cam = createShotState();
+/** The camera in the hole's frame (Rs), from where the shot puts it: real parallax with the ship. */
+export function holePosAt(t: number, out: THREE.Vector3): THREE.Vector3 {
+  returnShot(t, cam);
+  return out.copy(cam.position).sub(GATE_POS).divideScalar(holeScaleAt(t));
+}
+const scratch = new THREE.Vector3();
+export const holeDistAt = (t: number) => holePosAt(t, scratch).length();
+/** First t (bisection; the camera only closes in) at which f(t) crosses to true. */
+const firstT = (f: (t: number) => boolean) => {
+  let a = 0;
+  let b = 1;
+  for (let i = 0; i < 40; i += 1) {
+    const m = (a + b) / 2;
+    if (f(m)) b = m;
+    else a = m;
+  }
+  return b;
+};
+/** The camera is at the horizon: every ray falls in, the picture is black; the fall takes over. */
+export const T_SWALLOW = firstT(
+  // (the camera passes through the hole's centre point: past the gate plane counts as reached)
+  (t) => holeDistAt(t) < 0.97 || (returnShot(t, cam), cam.position.z < GATE.z),
+);
+/** The camera is out past the mouth (the void is behind it, out of shot). */
+export const T_OUT = firstT((t) => (returnShot(t, cam), cam.position.z < TUNNEL.end - 5));
+export const holeFadeAt = (t: number) => (t < T_SWALLOW ? 1 : 0);
+export const fallShownAt = (t: number) => t >= T_SWALLOW - 0.004 && t < T_OUT;
+export const fallRevealAt = (t: number) => span(t, T_SWALLOW, T_SWALLOW + 0.05);
+/**
+ * Earth and the Moon are there from the swallowing on: the void (at the tunnel's depth) hides
+ * them but for the opening, so the way out is Earth's light.
+ */
+/**
+ * The real star points are unlensed: over the hole they would show in its shadow. Once through,
+ * they are behind the fall's void and show only through its opening.
+ */
+export const starsShownAt = (t: number) => t >= T_SWALLOW;
+
+/**
+ * 1 while the painted world's light is on (SC11c's key and sky fill, so the ship and the ringed
+ * planet are lit as at the end of SC11c), handing over to the real dawn light inside the gate.
+ */
+export const paintedLightAt = (t: number) => 1 - span(t, T_GATE, T_GATE + 0.1);
+
+export const realShownAt = (t: number) => t >= T_SWALLOW;
+
+/**
+ * SC11c's ringed planet is still in view at the join, but beside the hole it hides most of the
+ * disc, so it drifts down and out to the left early on (0 at the join, so nothing pops; 1 = gone).
+ */
+export const PLANET_AWAY = { x: -320, y: -220, until: 0.12 } as const;
+export const planetAwayAt = (t: number) => span(t, 0, PLANET_AWAY.until);

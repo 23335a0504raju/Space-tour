@@ -447,8 +447,3 @@ export function diveShip(t: number, pos: THREE.Vector3, quat: THREE.Quaternion):
   quat.copy(turn).multiply(SHIP_BASE);
   return true;
 }
-
-/** SC12 (The Return) still draws the old hole quad: its size as a function of its own t. */
-export const holeRadiusAt = (t: number) => 3 + 13 * span(t, 0, 0.42);
-/** The hole's full size (SC12's quad is built for it). */
-export const HOLE_RADIUS = 16;

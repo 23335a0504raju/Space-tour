@@ -4,27 +4,37 @@ import * as THREE from 'three';
 import { getKTX2Loader } from '../../engine/assets/loaders.ts';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
 import { useJourneyStore } from '../../engine/store.ts';
+import { keepState } from '../../shaders/styleBlend.ts';
 import { createLimbAtmosphereMaterial, createEarthMaterial } from '../../shaders/earth.ts';
 import { AREAS } from '../anime/anime.ts';
 import { PAINTED_CLOUDS, SUN_BEYOND } from '../anime/clouds.ts';
-import { Clouds, PaintedSun, RingedPlanet, SkyDome } from '../anime/parts.tsx';
-import { HORIZON_PLANETS } from '../anime/areas.tsx';
+import { Clouds, RingedPlanet, SkyDome } from '../anime/parts.tsx';
+import { AREA_LIGHT, HORIZON_PLANETS } from '../anime/areas.tsx';
 import type { ChapterImpl, ChapterSceneProps } from '../contract.ts';
 import { Starfield } from '../greybox/parts.tsx';
 import { TRAVEL_STARS } from '../handoff.ts';
 import { TRAVEL_SKY } from '../space/skyFrame.ts';
-import { BlackHole } from '../crossing/BlackHole.tsx';
+import { Fall } from '../crossing/Fall.tsx';
+import { Gargantua } from '../crossing/Gargantua.tsx';
 import { HelVela } from '../ship/HelVela.tsx';
 import {
   DAWN_SUN,
   EARTH,
-  GATE,
   MOON,
-  T_EXIT,
   T_GATE,
   TUNNEL,
+  fallRevealAt,
+  fallShownAt,
   gateOpen,
-  holeRadiusAt,
+  holeDistAt,
+  holeFadeAt,
+  paintedLightAt,
+  planetAwayAt,
+  PLANET_AWAY,
+  lensSkyAt,
+  starsShownAt,
+  holePosAt,
+  realShownAt,
   colourInkAt,
   returnShot,
   shipZ,
@@ -75,25 +85,51 @@ function ReturnScene({ id, frame }: ChapterSceneProps) {
   const ship = useRef<THREE.Group>(null);
   const dome = useRef<THREE.Group>(null);
   const light = useRef<THREE.DirectionalLight>(null);
+  const fill = useRef<THREE.HemisphereLight>(null);
+  const areaLight = useRef<THREE.DirectionalLight>(null);
+  const areaFill = useRef<THREE.HemisphereLight>(null);
   const painted = useRef<THREE.Group>(null);
   const painted2 = useRef<THREE.Group>(null);
   const real = useRef<THREE.Group>(null);
   const stars = useRef<THREE.Group>(null);
   const sunTarget = useMemo(() => new THREE.Object3D(), []);
   useFrame(() => {
-    if (frame.id === id) {
+    if (frame.id !== id) {
+      if (keepState.owner === id) {
+        keepState.on = 0;
+        keepState.owner = '';
+      }
+      return;
+    }
+    // the style pass keeps the hole's own pixels real (black and gold, not painted violet and
+    // orange); it finds them by the coverage the hole writes into the depth buffer
+    keepState.owner = id;
+    keepState.on = 1;
+    {
       const t = frame.t;
       const z = shipZ(t);
       ship.current?.position.set(0, 0, z);
       dome.current?.position.set(0, 0, z);
       light.current?.position.set(SUN.x * 100, SUN.y * 100, SUN.z * 100 + z);
+      areaLight.current?.position.set(AREA_LIGHT.dir.x, AREA_LIGHT.dir.y, AREA_LIGHT.dir.z + z);
+      // the painted world's light hands over to the real dawn light inside the gate
+      const p = paintedLightAt(t);
+      if (areaLight.current) areaLight.current.intensity = AREA_LIGHT.key * p;
+      if (areaFill.current) areaFill.current.intensity = AREA_LIGHT.fill * p;
+      if (light.current) light.current.intensity = 3 * (1 - p);
+      if (fill.current) fill.current.intensity = 0.55 * (1 - p);
       sunTarget.position.set(0, 0, z);
       // which world is on stage is a pure function of t
       if (painted.current) painted.current.visible = t < T_GATE + 0.03;
-      if (painted2.current) painted2.current.visible = t < T_GATE + 0.03;
-      if (real.current) real.current.visible = t > T_EXIT - 0.05;
+      // the ringed planet leaves the frame early so the hole stands alone
+      const away = planetAwayAt(t);
+      if (painted2.current) {
+        painted2.current.position.set(PLANET_AWAY.x * away, PLANET_AWAY.y * away, 0);
+        painted2.current.visible = away < 1;
+      }
+      if (real.current) real.current.visible = realShownAt(t);
       // real stars only exist once the painted sky is behind us
-      if (stars.current) stars.current.visible = t > T_GATE + 0.04;
+      if (stars.current) stars.current.visible = starsShownAt(t);
     }
   });
 
@@ -102,12 +138,14 @@ function ReturnScene({ id, frame }: ChapterSceneProps) {
       {/* before the gate: the painted sky we are leaving */}
       <group ref={painted}>
         <group ref={dome}>
-          <SkyDome colors={SKY} />
+          {/* painted (a smooth gradient), exactly as SC11c's last frame draws it */}
+          <SkyDome colors={SKY} painted />
         </group>
         <group position={[0, 0, 400]}>
           <Clouds items={PAINTED_CLOUDS} sun={RETURN_SUN} />
         </group>
-        <PaintedSun radius={34} position={[SUN_BEYOND[0] * -1, SUN_BEYOND[1], -460]} />
+        {/* (no painted sun disc: SC11c's last frame has none, and the smaller hole no longer
+            hides it, so it would pop in at the join; the clouds keep its light, RETURN_SUN) */}
       </group>
 
       {/* the big ringed planet of SC11c, still ahead (its place relative to the ship) */}
@@ -121,21 +159,29 @@ function ReturnScene({ id, frame }: ChapterSceneProps) {
       <group ref={stars} visible={false}>
         <Starfield {...TRAVEL_STARS} follow orient={TRAVEL_SKY} />
       </group>
-      <directionalLight ref={light} target={sunTarget} color="#fff1dc" intensity={3} />
+      <directionalLight ref={light} target={sunTarget} color="#fff1dc" intensity={0} />
+      <hemisphereLight ref={fill} args={['#5a6f9a', '#06070b', 0]} />
+      {/* SC11c's light (areas.tsx), on until the gate */}
+      <directionalLight
+        ref={areaLight}
+        target={sunTarget}
+        color={AREAS.horizon.light}
+        intensity={AREA_LIGHT.key}
+      />
+      <hemisphereLight ref={areaFill} args={['#ffffff', SKY[1], AREA_LIGHT.fill]} />
       <primitive object={sunTarget} />
-      <hemisphereLight args={['#5a6f9a', '#06070b', 0.55]} />
 
-      {/* the black hole and the fall home */}
-      <BlackHole
+      {/* the black hole (SC10's, ray-traced, at the gate) and the fall home */}
+      <Gargantua
         id={id}
         frame={frame}
-        z={GATE.z}
-        radius={16}
-        radiusAt={holeRadiusAt}
-        tunnel={TUNNEL}
-        open={gateOpen}
-        flow={2.5}
+        distAt={holeDistAt}
+        posAt={holePosAt}
+        openAt={gateOpen}
+        fadeAt={holeFadeAt}
+        lensSkyAt={lensSkyAt}
       />
+      <Fall id={id} frame={frame} tunnel={TUNNEL} shownAt={fallShownAt} revealAt={fallRevealAt} />
 
       {/* real space beyond: Earth with the sun rising on its limb, and the Moon */}
       <group ref={real} visible={false}>

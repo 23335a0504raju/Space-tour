@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inFrames } from './slices.ts';
 
 /**
  * Chapter warm-up (scroll fix, 2026-11-22). A chapter's first visible frame used to compile and
@@ -6,8 +7,8 @@ import * as THREE from 'three';
  * scrolling the first chapters, with single freezes of up to 7.9 s.
  *
  *  - compileChapter: compiles one chapter's materials off the main thread
- *    (KHR_parallel_shader_compile via compileAsync) with the same lights as when it is on screen,
- *    and uploads its textures.
+ *    (KHR_parallel_shader_compile via compileAsync) with the same lights as when it is on screen;
+ *    its textures then upload a few per frame (uploadTexturesInFrames).
  *  - pinPrograms: keeps every compiled program alive after its chapter unmounts, so a chapter that
  *    comes back reuses its programs instead of compiling them again. Programs are small (driver
  *    objects); textures and geometry are still freed as before.
@@ -29,8 +30,8 @@ export function pinPrograms(gl: THREE.WebGLRenderer): void {
   }
 }
 
-/** Upload every texture the group's materials use (otherwise uploaded on the first frame). */
-export function uploadTextures(gl: THREE.WebGLRenderer, root: THREE.Object3D): void {
+/** Every texture the group's materials use that the renderer still has to upload. */
+export function chapterTextures(root: THREE.Object3D): THREE.Texture[] {
   const seen = new Set<THREE.Texture>();
   root.traverse((o) => {
     const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
@@ -47,12 +48,45 @@ export function uploadTextures(gl: THREE.WebGLRenderer, root: THREE.Object3D): v
       }
     }
   });
-  for (const t of seen) {
-    // render-target textures and textures without data are set up by the renderer itself
-    if ((t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) continue;
-    if (!t.image && !(t as THREE.CompressedTexture).mipmaps?.length) continue;
-    gl.initTexture(t);
-  }
+  // render-target textures and textures without data are set up by the renderer itself
+  return [...seen].filter(
+    (t) =>
+      !(t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture &&
+      (t.image || (t as THREE.CompressedTexture).mipmaps?.length),
+  );
+}
+
+/** Upload every texture the group's materials use (otherwise uploaded on the first frame). */
+export function uploadTextures(gl: THREE.WebGLRenderer, root: THREE.Object3D): void {
+  for (const t of chapterTextures(root)) gl.initTexture(t);
+}
+
+/**
+ * The same, a few textures per frame (slices.ts): uploading a chapter's maps in one task was a
+ * 77–92 ms hitch. initTexture is a no-op for a texture already uploaded.
+ */
+export function uploadTexturesInFrames(
+  gl: THREE.WebGLRenderer,
+  root: THREE.Object3D,
+  alive: () => boolean,
+): Promise<boolean> {
+  return inFrames(
+    chapterTextures(root),
+    (batch) =>
+      batch.forEach((t) => {
+        const start = performance.now();
+        gl.initTexture(t);
+        // one texture is one GL call and cannot be split: name the slow ones (measure-freezes --why)
+        if (performance.now() - start > 16) {
+          const img = t.image as { width?: number; height?: number } | null;
+          performance.measure(
+            `warm:texture ${t.name || t.uuid.slice(0, 8)} ${img?.width ?? '?'}x${img?.height ?? '?'} ${t.constructor.name}`,
+            { start },
+          );
+        }
+      }),
+    alive,
+  );
 }
 
 /**
@@ -85,8 +119,8 @@ export const SCREEN_OUTPUT: Output = { target: null, toneMapping: THREE.AgXToneM
 
 /**
  * Compile one chapter's group as it will be drawn (its own lights and environment) for each
- * output it may be drawn to, with keepers for its custom shaders, then upload its textures.
- * Resolves when every program has linked.
+ * output it may be drawn to, with keepers for its custom shaders. Resolves when every program has
+ * linked.
  */
 export async function compileChapter(
   gl: THREE.WebGLRenderer,
@@ -119,7 +153,7 @@ export async function compileChapter(
     gl.setRenderTarget(previous);
   }
   await Promise.all(pending);
-  uploadTextures(gl, group);
+  // textures are uploaded by the caller, spread over frames (uploadTexturesInFrames)
   pinPrograms(gl);
 }
 

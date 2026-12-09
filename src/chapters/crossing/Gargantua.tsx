@@ -34,11 +34,23 @@ interface Props {
   readonly posAt?: (t: number, out: THREE.Vector3) => void;
   /** 0..1 the disc's fine turbulence (close shots only). */
   readonly detailAt?: (t: number) => number;
+  /** 0..1 whether the sky round the hole is bent and drawn (0 over a painted sky). */
+  readonly lensSkyAt?: (t: number) => number;
 }
+const ONE = () => 1;
 
 const ZERO = () => 0;
 
-export function Gargantua({ id, frame, distAt, openAt, fadeAt, posAt, detailAt = ZERO }: Props) {
+export function Gargantua({
+  id,
+  frame,
+  distAt,
+  openAt,
+  fadeAt,
+  posAt,
+  detailAt = ZERO,
+  lensSkyAt = ONE,
+}: Props) {
   const gl = useThree((s) => s.gl);
   const balanced = useJourneyStore((s) => s.tier === 'balanced');
   const sky = useMemo(() => bakeSky(gl, balanced ? 4096 : 2048), [gl, balanced]);
@@ -65,6 +77,7 @@ export function Gargantua({ id, frame, distAt, openAt, fadeAt, posAt, detailAt =
     if (posAt) posAt(frame.t, pos);
     else pos.copy(HOLE_DIR).multiplyScalar(-distAt(frame.t));
     u['uDetail']!.value = detailAt(frame.t);
+    u['uLensSky']!.value = lensSkyAt(frame.t);
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 50;
     u['uPix']!.value = (2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, gl.domElement.height);
     u['uOpen']!.value = openAt(frame.t);

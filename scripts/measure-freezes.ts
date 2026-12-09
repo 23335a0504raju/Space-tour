@@ -6,6 +6,9 @@
  * A frame over 50 ms is a visible hitch; over 250 ms reads as a freeze.
  * --why[=MS]: for every frame over MS (default 150), the programs linked in it and why, plus the
  * long-animation-frame breakdown (script attribution, layout, render) that overlaps it.
+ * --css=RULES: extra CSS for the run, to A/B one style's cost.
+ * --react: with --why, also the React commits in each listed frame (both the DOM and the R3F
+ * root), with how many fibers mounted, unmounted or updated under each keyed subtree.
  */
 import { chromium } from 'playwright-core';
 import { chapters } from '../src/chapters/registry.ts';
@@ -22,6 +25,9 @@ const runs = opt('runs', 1);
 const dump = args.find((a) => a.startsWith('--dump='))?.slice(7);
 const why = args.some((a) => a === '--why' || a.startsWith('--why='));
 const whyMs = opt('why', 150);
+const react = args.includes('--react');
+/** --css=RULES: extra CSS for the whole run (A/B a style's cost, e.g. backdrop-filter:none) */
+const css = args.find((a) => a.startsWith('--css='))?.slice(6);
 const viewport = { width: 1440, height: 900 };
 const track = buildTrack(chapters, classifyAspect(viewport.width, viewport.height));
 
@@ -189,6 +195,76 @@ for (let run = 0; run < runs; run += 1) {
       }
     }).observe({ type: 'long-animation-frame', buffered: true });
   });
+  if (react)
+    await context.addInitScript(() => {
+      // a minimal devtools hook: React calls onCommitFiberRoot after every commit. Only flagged
+      // subtrees are walked (subtreeFlags prunes the rest), so the probe itself stays cheap.
+      type Fiber = {
+        key: string | null;
+        flags: number;
+        subtreeFlags: number;
+        child: Fiber | null;
+        sibling: Fiber | null;
+        deletions: Fiber[] | null;
+        alternate: Fiber | null;
+      };
+      const commits: Array<{
+        at: number;
+        walk: number;
+        root: number;
+        groups: Record<string, number[]>;
+      }> = [];
+      (window as unknown as { __commits: typeof commits }).__commits = commits;
+      const PLACEMENT = 2;
+      const UPDATE = 4;
+      const count = (f: Fiber | null): number => {
+        let n = 0;
+        for (let c = f; c; c = c.sibling) n += 1 + count(c.child);
+        return n;
+      };
+      let rootIds = 0;
+      const ids = new WeakMap<object, number>();
+      (window as unknown as Record<string, unknown>).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+        supportsFiber: true,
+        renderers: new Map(),
+        inject: () => 1,
+        checkDCE: () => {},
+        onScheduleFiberRoot: () => {},
+        onCommitFiberUnmount: () => {},
+        onPostCommitFiberRoot: () => {},
+        onCommitFiberRoot: (_id: number, root: { current: Fiber }) => {
+          const s0 = performance.now();
+          if (!ids.has(root)) ids.set(root, (rootIds += 1));
+          const groups: Record<string, number[]> = {};
+          const add = (key: string, i: number, n: number) => {
+            const g = (groups[key] ??= [0, 0, 0]);
+            g[i] = (g[i] ?? 0) + n;
+          };
+          const walk = (f: Fiber | null, key: string) => {
+            for (let c = f; c; c = c.sibling) {
+              const k = c.key && c.key.length > 2 ? c.key : key;
+              if (c.deletions) for (const d of c.deletions) add(k, 1, 1 + count(d.child));
+              if (c.flags & PLACEMENT || !c.alternate) {
+                add(k, 0, 1 + count(c.child));
+                continue;
+              }
+              if (c.flags & UPDATE) add(k, 2, 1);
+              if (c.subtreeFlags) walk(c.child, k);
+            }
+          };
+          walk(root.current.child, '-');
+          commits.push({ at: s0, walk: performance.now() - s0, root: ids.get(root) ?? 0, groups });
+        },
+      };
+    });
+  if (css)
+    await context.addInitScript((rules) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const el = document.createElement('style');
+        el.textContent = rules;
+        document.head.append(el);
+      });
+    }, css);
   const page = await context.newPage();
   const t0 = Date.now();
   await page.goto(`http://localhost:4173/?gate=off${dump ? '&dump' : ''}`);
@@ -258,8 +334,28 @@ for (let run = 0; run < runs; run += 1) {
         }
       ).__loaf,
   );
+  const commits = react
+    ? await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __commits: Array<{
+                at: number;
+                walk: number;
+                root: number;
+                groups: Record<string, number[]>;
+              }>;
+            }
+          ).__commits,
+      )
+    : [];
   const marks = await page.evaluate(() =>
-    performance.getEntriesByType('mark').map((m) => ({ name: m.name, at: m.startTime })),
+    [...performance.getEntriesByType('mark'), ...performance.getEntriesByType('measure')].map(
+      (m) => ({
+        name: m.entryType === 'measure' ? `${m.name} ${m.duration.toFixed(0)} ms` : m.name,
+        at: m.startTime,
+      }),
+    ),
   );
   await context.close();
 
@@ -316,7 +412,7 @@ for (let run = 0; run < runs; run += 1) {
       // links are tagged with out.length at link time: they belong to the frame that ends at i
       const here = linked.filter((l) => l.frame === i);
       console.log(`
-${Math.round(f.dt)} ms in ${r.id} t=${r.localT.toFixed(2)}: ${here.length} programs linked`);
+${Math.round(f.dt)} ms in ${r.id} t=${r.localT.toFixed(2)}: ${here.length} programs linked; gl ms compile ${f.gl.compile.toFixed(0)} link ${f.gl.link.toFixed(0)} status ${f.gl.status.toFixed(0)} texture ${f.gl.texture.toFixed(0)} buffer ${f.gl.buffer.toFixed(0)}`);
       const reasons = new Map<string, number>();
       for (const l of here) {
         // byte-identical source linked before: either deleted since (released and rebuilt) or
@@ -356,8 +452,20 @@ ${Math.round(f.dt)} ms in ${r.id} t=${r.localT.toFixed(2)}: ${here.length} progr
         );
         for (const sc of l.scripts.slice(0, 5)) console.log(`    ${sc}`);
       }
+      for (const c of commits.filter((x) => x.at > f.at - f.dt - 20 && x.at < f.at + 5)) {
+        const parts = Object.entries(c.groups)
+          .sort((a, b) => (b[1][0] ?? 0) + (b[1][1] ?? 0) - (a[1][0] ?? 0) - (a[1][1] ?? 0))
+          .slice(0, 5)
+          .map(([k, g]) => `${k} +${g[0]} -${g[1]} ~${g[2]}`);
+        console.log(
+          `  commit root ${c.root} at ${Math.round(c.at - f.at)} ms (probe ${c.walk.toFixed(1)} ms): ${parts.join(', ')}`,
+        );
+      }
     }
   }
+  // single texture uploads too big to spread over frames (src/engine/assets/warm.ts)
+  for (const m of marks.filter((x) => x.name.startsWith('warm:texture ')))
+    console.log(`slow upload: ${m.name.slice(13)}`);
   if (dump) {
     const worst = frames
       .map((f, i) => ({ f, i }))

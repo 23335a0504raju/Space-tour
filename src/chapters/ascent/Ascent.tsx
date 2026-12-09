@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { compileForCapture, sharedPmrem } from '../../engine/assets/pmrem.ts';
 import { getKTX2Loader } from '../../engine/assets/loaders.ts';
 import { registerEnvironment } from '../../engine/environment.ts';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
@@ -78,23 +79,33 @@ function useLaunchEnvironment() {
       m.lookAt(0, 6, 0);
       scene.add(m);
     }
-    const pmrem = new THREE.PMREMGenerator(gl);
-    // keep the render target: in three r187 only renderTarget.dispose() frees a PMREM result
-    // (texture.dispose() skips render-target textures; it leaked one per visit)
-    const target = pmrem.fromScene(scene, 0.02);
-    const tex = target.texture;
-    pmrem.dispose();
-    scene.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) {
-        mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+    // Built after the capture's own shaders compile off the main thread, with the session's
+    // generator (its blur and GGX programs already exist): no shader links inside this effect,
+    // which runs as SC05 mounts during SC04 (pmrem.ts).
+    let live = true;
+    let target: THREE.WebGLRenderTarget | null = null;
+    let unregister = () => {};
+    const free = () =>
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          (mesh.material as THREE.Material).dispose();
+        }
+      });
+    void compileForCapture(gl, scene).then(() => {
+      if (live) {
+        // keep the render target: in three r187 only renderTarget.dispose() frees a PMREM result
+        // (texture.dispose() skips render-target textures; it leaked one per visit)
+        target = sharedPmrem(gl).fromScene(scene, 0.02);
+        unregister = registerEnvironment('launch-night', target.texture);
       }
+      free();
     });
-    const unregister = registerEnvironment('launch-night', tex);
     return () => {
+      live = false;
       unregister();
-      target.dispose();
+      target?.dispose();
     };
   }, [gl]);
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useLoader, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { sharedPmrem } from '../../engine/assets/pmrem.ts';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gltfExtender } from '../../engine/assets/loaders.ts';
@@ -72,11 +73,9 @@ function HdriIbl({ gl }: { gl: THREE.WebGLRenderer }) {
   const hdr = useLoader(HDRLoader, ROOM_HDRI);
   const make = useMemo(
     () => () => {
-      const pmrem = new THREE.PMREMGenerator(gl);
       hdr.mapping = THREE.EquirectangularReflectionMapping;
-      const t = pmrem.fromEquirectangular(hdr);
-      pmrem.dispose();
-      return t;
+      // the session's generator: its programs stay compiled for later environments (pmrem.ts)
+      return sharedPmrem(gl).fromEquirectangular(hdr);
     },
     [gl, hdr],
   );
@@ -87,10 +86,7 @@ function HdriIbl({ gl }: { gl: THREE.WebGLRenderer }) {
 function ProceduralIbl({ gl }: { gl: THREE.WebGLRenderer }) {
   const make = useMemo(
     () => () => {
-      const pmrem = new THREE.PMREMGenerator(gl);
-      const t = pmrem.fromScene(new RoomEnvironment(), 0.04);
-      pmrem.dispose();
-      return t;
+      return sharedPmrem(gl).fromScene(new RoomEnvironment(), 0.04);
     },
     [gl],
   );

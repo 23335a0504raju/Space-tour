@@ -3,7 +3,6 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getKTX2Loader } from '../../engine/assets/loaders.ts';
 import { useDisposeOnUnmount } from '../../engine/lifecycle.ts';
-import { useJourneyStore } from '../../engine/store.ts';
 import { SunStar } from '../space/SunStar.tsx';
 import { createPlanet, planetTextures } from '../space/planets.ts';
 import type { PlanetObject } from '../space/planets.ts';
@@ -87,13 +86,14 @@ function Orbits() {
 
 export function SolarSystem() {
   const gl = useThree((s) => s.gl);
-  const low = useJourneyStore((s) => s.tier !== 'balanced');
+  // the 2K maps on every tier: here the planets are under 100 px across, and each 4K map was a
+  // single 26–71 ms upload in SC09b while SC10 warmed (step 8, measure-freezes "slow upload")
   const urls = useMemo(
     () =>
       PLANETS.flatMap((p) =>
-        p.kind === 'earth' ? [EARTH_TEX.day, EARTH_TEX.night] : planetTextures(p.kind, low),
+        p.kind === 'earth' ? [EARTH_TEX.day, EARTH_TEX.night] : planetTextures(p.kind, true),
       ),
-    [low],
+    [],
   );
   const maps = useLoader(getKTX2Loader(gl), urls);
   const objects = useMemo(() => {
@@ -104,12 +104,12 @@ export function SolarSystem() {
         i += 2;
         return o;
       }
-      const n = planetTextures(p.kind, low).length;
+      const n = planetTextures(p.kind, true).length;
       const o = createPlanet(p.kind, maps.slice(i, i + n), true);
       i += n;
       return o;
     });
-  }, [maps, low]);
+  }, [maps]);
   useDisposeOnUnmount(...objects);
   useLayoutEffect(() => {
     objects.forEach((o, k) => {

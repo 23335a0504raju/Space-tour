@@ -30,13 +30,21 @@
   padding: calc(var(--pad) * var(--fit));
   /* see-through (Raju, 2026-11-27, on every screen): the scene stays visible behind the text.
      Without frosting (Low) it is denser, so text keeps its contrast over a bright sky */
-  background: rgb(9 11 17 / 58%);
-  border: 1px solid rgb(233 231 225 / 14%);
+  /* glass (Raju, 2026-12-09: "blend into the theme, modern"): a faint warm light in the top
+     corner, as if the scene's light caught the glass, over a deep blue-black that is denser below */
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgb(214 167 86 / 9%), transparent 60%),
+    linear-gradient(165deg, rgb(16 19 30 / 62%), rgb(6 7 12 / 72%));
+  /* the edge is drawn by ::before, inside the box: anything outside it would make the card
+     (overflow: auto) scroll by a pixel in both directions */
+  border: 0;
   text-shadow:
     0 1px 2px rgb(3 4 8 / 90%),
     0 0 8px rgb(3 4 8 / 55%);
-  border-radius: 6px;
-  box-shadow: 0 40px 90px -50px rgb(0 0 0 / 80%);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 5%),
+    0 30px 80px -40px rgb(0 0 0 / 85%);
   opacity: 0;
   visibility: hidden;
   /* never `overscroll-behavior: contain`: a swipe on a card must carry on to the page */
@@ -66,23 +74,57 @@
   opacity: 1 !important;
 }
 
-/* a short gold hairline on the top edge: the card's only accent */
+/* the edge: a hairline that is gold at the top corner and fades to almost nothing, so the card
+   melts into the sky instead of sitting on it like a box */
+.panel:not(.editorial, .world, .card)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    150deg,
+    rgb(214 167 86 / 55%) 0%,
+    rgb(233 231 225 / 16%) 28%,
+    rgb(233 231 225 / 6%) 62%,
+    rgb(233 231 225 / 12%) 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* a short gold light on the top edge: the card's one accent, soft at both ends */
 .panel:not(.editorial)::after {
   content: '';
   position: absolute;
   top: -1px;
   left: calc(var(--pad) * var(--fit));
-  width: 2.75rem;
+  width: 4.5rem;
   height: 1px;
-  background: var(--color-accent);
-  opacity: 0.8;
+  background: linear-gradient(90deg, transparent, var(--color-accent) 30%, transparent);
+  box-shadow: 0 0 10px rgb(214 167 86 / 55%);
+  opacity: 0.9;
+}
+
+/* rules inside a card fade out to the right instead of running edge to edge */
+.panel:not(.editorial, .world, .card) {
+  --color-rule: rgb(233 231 225 / 11%);
+}
+
+.panel:not(.editorial, .world, .card) :is(.strengths li, .lines li, .courses li, .rings > div) {
+  border-image: linear-gradient(90deg, rgb(233 231 225 / 16%), rgb(233 231 225 / 2%)) 1;
 }
 
 /* frosted only on the High tier, where the GPU has room for it; never animated */
 :root[data-tier='balanced'] .panel:not(.editorial) {
   /* the glass dims what is behind it, so the tint itself can stay light */
-  background: rgb(9 11 17 / 24%);
-  backdrop-filter: blur(6px) brightness(0.62) saturate(1.1);
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgb(214 167 86 / 8%), transparent 60%),
+    linear-gradient(165deg, rgb(16 19 30 / 30%), rgb(6 7 12 / 42%));
+  backdrop-filter: blur(14px) brightness(0.6) saturate(1.15);
 }
 
 /* compact reading sizes inside a card; secondary text is brighter, for the lighter glass */
@@ -408,6 +450,17 @@
 
 .strengths li:last-child {
   border-bottom: 1px solid var(--color-rule);
+}
+
+.strengths li {
+  transition:
+    background-color 240ms var(--ease-out),
+    padding-left 240ms var(--ease-out);
+}
+
+.strengths li:hover {
+  padding-left: var(--space-1);
+  background: linear-gradient(90deg, rgb(214 167 86 / 8%), transparent 70%);
 }
 
 .strengths li::before {

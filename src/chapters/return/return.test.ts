@@ -4,6 +4,14 @@ import { crossingShot } from '../crossing/crossing.ts';
 import {
   EARTH,
   GATE,
+  T_OUT,
+  TUNNEL,
+  T_SWALLOW,
+  fallShownAt,
+  holeDistAt,
+  holeFadeAt,
+  planetAwayAt,
+  realShownAt,
   MOON,
   T_EXIT,
   T_GATE,
@@ -54,6 +62,36 @@ describe('SC12 return', () => {
     expect(colourInkAt(T_GATE)).toBeCloseTo(1, 6);
     expect(colourInkAt(1)).toBe(1);
   });
+  it('closes in on the hole until the camera is swallowed, then falls to the mouth and out', () => {
+    let prev = Infinity;
+    for (let t = 0; t < T_SWALLOW; t += 0.002) {
+      const d = holeDistAt(t);
+      expect(d).toBeLessThanOrEqual(prev + 1e-9);
+      prev = d;
+    }
+    expect(T_GATE).toBeLessThan(T_SWALLOW);
+    expect(T_SWALLOW).toBeLessThan(T_OUT);
+    // the hole pass hands over to the fall while the picture is black (at the horizon)
+    expect(holeDistAt(T_SWALLOW)).toBeLessThan(1);
+    expect(holeFadeAt(T_SWALLOW - 0.001)).toBe(1);
+    expect(fallShownAt(T_SWALLOW - 0.001)).toBe(true);
+    expect(holeFadeAt(T_SWALLOW)).toBe(0);
+    // Earth is only there behind the void, from the swallowing on
+    expect(realShownAt(T_SWALLOW - 0.001)).toBe(false);
+    expect(realShownAt(1)).toBe(true);
+    expect(fallShownAt(1)).toBe(false);
+  });
+
+  it('the camera leaves the tunnel through its mouth, never through the wall', () => {
+    const s = createShotState();
+    for (let t = 0; t <= 1; t += 0.002) {
+      returnShot(t, s);
+      const z = s.position.z;
+      if (z < TUNNEL.start && z > TUNNEL.end)
+        expect(Math.hypot(s.position.x, s.position.y)).toBeLessThan(TUNNEL.radius * 0.9);
+    }
+  });
+
   it('is path independent (reverse scrolling is exact)', () => {
     const a = createShotState();
     const b = createShotState();
@@ -61,5 +99,11 @@ describe('SC12 return', () => {
     returnShot(0.95, b);
     returnShot(0.5, b);
     expect(b.position.toArray()).toEqual(a.position.toArray());
+  });
+
+  it('the ringed planet is in place at the join and gone before the hole fills the frame', () => {
+    expect(planetAwayAt(0)).toBe(0);
+    expect(planetAwayAt(0.12)).toBe(1);
+    expect(planetAwayAt(T_GATE)).toBe(1);
   });
 });

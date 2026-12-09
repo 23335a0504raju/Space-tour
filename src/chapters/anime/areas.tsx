@@ -58,6 +58,8 @@ import { arrival, presence, shipPitch, spaceAt, voyageAt } from './voyage.ts';
 /** Engine glow cruising low over a world; it opens up for the crossing. */
 const CRUISE = 0.45;
 const SUN_DIR = new THREE.Vector3(0.5, 0.45, 0.7).normalize().multiplyScalar(100);
+/** The painted worlds' light (SC12 opens under the horizon's, so the join cannot be seen). */
+export const AREA_LIGHT = { dir: SUN_DIR, key: 2.6, fill: 1.1 } as const;
 /** How much further than their world the painted ranges fall (m). */
 const RANGE_SINK = 1500;
 /** Open space: the sky every world fades into overhead as the air runs out (horizon → zenith). */

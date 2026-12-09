@@ -38,10 +38,16 @@ import { useAutopilot } from '../scroll/useAutopilot.ts';
 import { usePacedWheel } from '../scroll/usePacedWheel.ts';
 import { useScrollMaster } from '../scroll/useScrollMaster.ts';
 import { preloadJourney } from '../assets/preload.ts';
-import { compileChapter, POST_OUTPUT, SCREEN_OUTPUT } from '../assets/warm.ts';
+import {
+  compileChapter,
+  POST_OUTPUT,
+  SCREEN_OUTPUT,
+  uploadTextures,
+  uploadTexturesInFrames,
+} from '../assets/warm.ts';
 import { fitCards } from '../../ui/fitCards.ts';
 import { prepaintCards } from '../../ui/prepaint.ts';
-import { primeChapter, uploadGeometry } from '../assets/uploadGeometry.ts';
+import { primeChapter, uploadGeometryInFrames } from '../assets/uploadGeometry.ts';
 import type { Output } from '../assets/warm.ts';
 import { getEnvironment } from '../environment.ts';
 import { useJourneyStore } from '../store.ts';
@@ -283,23 +289,35 @@ function ChapterSlot({
       busy = true;
       // user-timing marks: scripts/measure-freezes.ts --why lines hitches up with warm-ups
       performance.mark(`warm:${id}:start`);
+      const s0 = performance.now();
       const pending = compileChapter(gl, camera, group, environment, outputs);
+      performance.measure(`warm:${id}:compile-sync`, { start: s0 });
       // Read after the compile's synchronous part: compiling a transparent double-sided material
       // sets needsUpdate (three compiles each side), which bumps its version. Read before, the
       // signature never matched again and SC11c and SC13 recompiled every 500 ms while warm.
       compiled = signature();
+      // still hidden and still mounted: otherwise the chapter's own frames take over
+      const wanted = () => live && frame.id !== id;
       void pending
-        .then(() => {
-          // its vertex buffers too, while still hidden (src/engine/assets/uploadGeometry.ts)
-          if (!live || frame.id === id) return;
+        .then(async () => {
+          if (!wanted()) return;
           const index = chapters.findIndex((c) => c.id === id);
           const opening = useJourneyStore.getState().activeIndex === 0 && index <= OPENING_LAST;
-          if (!opening) {
-            uploadGeometry(gl, camera, group);
+          if (opening) {
+            // behind the start gate: all at once, and a real draw (primeChapter)
+            uploadTextures(gl, group);
+            primeChapter(gl, camera, group, environment);
+            if (index === OPENING_LAST) useJourneyStore.getState().setOpeningWarm();
             return;
           }
-          primeChapter(gl, camera, group, environment);
-          if (index === OPENING_LAST) useJourneyStore.getState().setOpeningWarm();
+          // mid-journey: textures, then vertex buffers (src/engine/assets/uploadGeometry.ts), a few
+          // per frame so the chapter on screen keeps its frame rate
+          const u0 = performance.now();
+          if (!(await uploadTexturesInFrames(gl, group, wanted))) return;
+          performance.measure(`warm:${id}:textures`, { start: u0 });
+          const g0 = performance.now();
+          await uploadGeometryInFrames(gl, camera, group, wanted);
+          performance.measure(`warm:${id}:geometry`, { start: g0 });
         })
         .finally(() => {
           performance.mark(`warm:${id}:end`);
