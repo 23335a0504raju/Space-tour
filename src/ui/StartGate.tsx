@@ -206,8 +206,11 @@ export function StartGate() {
   useEffect(() => {
     if (skipped || (stage !== 'loading' && stage !== 'title')) return;
     document.documentElement.style.overflow = 'hidden';
+    // marks the gate as open for page-level CSS (the BestPortfolio badge rises above the buttons)
+    document.documentElement.dataset.gate = 'open';
     return () => {
       document.documentElement.style.overflow = '';
+      delete document.documentElement.dataset.gate;
     };
   }, [skipped, stage]);
 

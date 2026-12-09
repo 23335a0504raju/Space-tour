@@ -97,3 +97,17 @@ img {
 .skip-link:focus {
   top: var(--space-4);
 }
+
+/* The BestPortfolio badge (index.html) draws in a closed shadow root, fixed in the bottom-right
+   corner; only its host element is reachable. Scaled from the screen corner, so it shrinks into it.
+   While the start gate is open (StartGate sets data-gate) it rises above the gate's button row,
+   which it would otherwise cover ("Begin Mission"). */
+bestportfolio-badge {
+  transform: scale(0.6);
+  transform-origin: 100% 100%;
+  transition: transform 0.6s var(--ease-out, ease-out);
+}
+
+:root[data-gate='open'] bestportfolio-badge {
+  transform: translateY(-4.75rem) scale(0.6);
+}
