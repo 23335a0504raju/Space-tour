@@ -41,7 +41,9 @@ import { preloadJourney } from '../assets/preload.ts';
 import {
   compileChapter,
   compileChapterInFrames,
+  chapterTextures,
   POST_OUTPUT,
+  releaseTextures,
   SCREEN_OUTPUT,
   uploadTextures,
   uploadTexturesInFrames,
@@ -317,8 +319,24 @@ function ChapterSlot({
   outputs: readonly Output[];
 }) {
   const ref = useRef<THREE.Group>(null);
-  const { gl, camera } = useThree();
+  const { gl, camera, scene } = useThree();
   const impl = implementations[id];
+
+  // Cooling: free the GPU copies of this chapter's maps that no other chapter still draws
+  // (releaseTextures; step 8). Read in a layout cleanup, while the group still holds its content;
+  // released a task later, after React has detached it (a StrictMode re-run cancels).
+  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useLayoutEffect(() => {
+    clearTimeout(release.current);
+    const group = ref.current;
+    return () => {
+      const textures = group ? chapterTextures(group) : [];
+      release.current = setTimeout(() => {
+        const freed = releaseTextures(textures, scene);
+        performance.mark(`cool:${id}:textures ${freed}/${textures.length}`);
+      }, 0);
+    };
+  }, [id, scene]);
 
   // A layout effect, and the group starts hidden: a chapter mounting at a boundary used to stay
   // visible (unregistered) for one frame, so two chapters' lights were on together and every lit

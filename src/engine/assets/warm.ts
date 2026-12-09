@@ -56,6 +56,32 @@ export function chapterTextures(root: THREE.Object3D): THREE.Texture[] {
   );
 }
 
+/**
+ * Frees the GPU copies of a cooled chapter's textures that nothing left in `scene` still uses
+ * (step 8, 2026-12-09). Loader caches (useLoader, by URL) keep the Texture objects, and disposing a
+ * material never frees its maps, so every map a chapter uploaded stayed resident for the session:
+ * Balanced rose from 253 MB to 335 MB over the journey and 464 MB back in SC02 (eleven 4096×2048
+ * planet maps among them). The Texture keeps its data: when the chapter warms again,
+ * uploadTexturesInFrames uploads it again like on a first visit.
+ */
+export function releaseTextures(
+  candidates: Iterable<THREE.Texture>,
+  scene: THREE.Object3D,
+): number {
+  const inUse = new Set<THREE.Texture>(chapterTextures(scene));
+  // the backdrop and environment are textures too, outside any material
+  const root = scene as THREE.Scene;
+  for (const t of [root.background, root.environment])
+    if ((t as THREE.Texture | null)?.isTexture) inUse.add(t as THREE.Texture);
+  let freed = 0;
+  for (const t of candidates) {
+    if (inUse.has(t)) continue;
+    t.dispose();
+    freed += 1;
+  }
+  return freed;
+}
+
 /** Upload every texture the group's materials use (otherwise uploaded on the first frame). */
 export function uploadTextures(gl: THREE.WebGLRenderer, root: THREE.Object3D): void {
   for (const t of chapterTextures(root)) gl.initTexture(t);

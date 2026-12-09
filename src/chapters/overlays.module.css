@@ -130,8 +130,10 @@
    the clip put the card's layers through two rounded clips at once (the clip's and the card's
    corners), a GPU pipeline Chrome compiled on the first card's entrance: 67–200 ms in SC04 on a
    cold start, which the load-time prepaint could not reach (step 8, 2026-12-09). At rest the clip
-   is a no-op, so only the 0.65 s opening differs. */
-:root[data-tier='low'] .panel {
+   is a no-op, so only the 0.65 s opening differs. The contact card is unfrosted on every tier (the
+   Moon stays sharp behind it): the same pipeline cost 67–83 ms at SC13 t 0.79 on Balanced. */
+:root[data-tier='low'] .panel,
+.panel.card {
   clip-path: none !important;
 }
 

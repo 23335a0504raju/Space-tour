@@ -3,13 +3,19 @@
 > **Current work: `docs/REALISM_PLAN.md`** (the real solar-system tour, then the black hole and the
 > Milky Way). One step at a time; show Raju frames and **stay on a step until he approves it**.
 >
-> **State at 2026-12-09:** steps 0-6 approved by Raju. Step 7 (the Milky Way: out of the hole, the
-> galaxy whole overhead, down to SC11a; `src/shaders/galaxy.ts`, `crossing/GalaxySky.tsx`) is built
-> and waiting for review, together with the disc-skim shot Raju asked to add to step 6 (his
-> Interstellar still: low over the disc, shadow edge upper left, ship a speck mid-frame; `holePosAt`,
-> `diveShip`, `uDetail` in `gargantua.ts`). SC10 is 3.6 screens. Not committed.
-> Next after approval: step 8 (performance).
->
+> **State at 2026-12-09 (evening):** steps 0-7 approved. Step 8 (performance) built and waiting for
+> Raju's approval: entry hitches (both tiers, cold: no frame over 67 ms, 0.1 s in hitches), texture
+> memory freed when a chapter cools (Balanced peak 254.7 MB of 256, Low 90.4 of 96). Details and
+> numbers in the step 8 row. Pushed through `92e7ad8`; the memory fix and the contact-card clip are
+> committed with the step 8 approval.
+> **Next: Phase 1, gallery submissions** (Land-book, FindYourPortfolio, DevFolio): Batch 2
+> performance (load only a window of chapters, per tier), 3 SEO and sharing, 4 WebGL fallback, 5 links
+> (Raju decides), 6 viewports, 7 report. Raju's Batch 1 findings are in his message of 2026-12-09.
+> Before each batch: list the files and wait for his OK.
+> **Measuring:** check nothing else is using the GPU first (a game at 97 % made every run look
+> 60 % slower: loads 10 s instead of 6.4 s). Scratch probes for memory and back-scrolls were not
+> committed.
+
 > **Decided and rejected (2026-12-08):** comets drawn as flat billboards (read as a searchlight
 > beam: removed); bright glowing points for distant planets (now small solid points); letterbox
 > bars ("no need"); a calmer, soft-edged start-gate opening (he wants the original burn opening,
@@ -231,7 +237,9 @@
 3. Dev-only console warning `glGetProgramiv: Program object expected` after a cold jump into SC11: no JS-side query
    of a deleted program exists, and adding synchronous `getError` probes makes it vanish, so it is a timing quirk
    inside the browser's GL layer. Not seen to affect anything; left as is.
-4. Entry hitches: re-measured 2026-12-08 after the outposts and launch pad (see above); re-measure after adding models.
+4. Entry hitches: re-measured 2026-12-09 (step 8 row); re-measure after adding models.
+5. Texture headroom on Balanced is ~1 MB at SC02-SC04 (253 MB): a 4096×2048 uncompressed RGBA8 texture (32 MB)
+   is resident in every chapter. Find its owner before adding any map to the opening chapters.
 
 ## Parked until the end (content, mobile)
 - Content: Spotmies end date (LinkedIn "Present" vs resume "Jun 2026"); Sports Paramount spelling; Spotmies project
