@@ -638,7 +638,7 @@ function JourneyCanvas() {
     },
     [cardExits, master],
   );
-  usePacedWheel(!prefersReducedMotion() && entered, restPixels, cardShown, leaveCard);
+  usePacedWheel(!prefersReducedMotion() && entered, restPixels, leaveCard);
   useAutopilot(!prefersReducedMotion() && entered, restPixels, cardShown);
 
   const composerRef = useRef<EffectComposerImpl>(null);

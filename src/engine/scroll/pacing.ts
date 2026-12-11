@@ -17,15 +17,14 @@ export const PACING = {
   /** Largest target change one wheel event can make (vh). A mouse notch (~100 px) passes whole. */
   maxStep: 0.3,
   /**
-   * Fraction of the remaining gap closed per 60 fps frame: ~50 % in 0.28 s, ~90 % in 0.95 s, so each
-   * scroll keeps gliding and settles (2026-12-08, step 3b: Raju found the start "fast, not smooth
-   * like the reference"; sebastien-lempens.com eases 1.2 % a frame and drifts for 1.5–2 s).
+   * Fraction of the remaining gap closed per 60 fps frame: ~50 % in 0.13 s, ~90 % in 0.42 s.
+   * 2026-12-11 (scroll sync fix): the step-3b ease (0.04, 90 % in ~1 s) left the page trailing the
+   * wheel by a second, which read as lag and "moving after a few seconds"; this still glides.
    */
-  ease: 0.04,
+  ease: 0.09,
   /**
    * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
-   * Raised with the softer ease so a steady wheel still keeps up (top speed maxLead × ease ≈ 1.7
-   * screens a second).
+   * Top speed maxLead × ease ≈ 3.8 screens a second, so a steady wheel never saturates it.
    */
   maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
@@ -88,24 +87,23 @@ export function follow(current: number, target: number, ratio: number): number {
 }
 
 /**
- * Card stops (Raju, 2026-12-08: "the scroll skips the card before it appears"). A card takes
- * CARD_IN_S (0.9 s) to make its entrance, but a steady wheel crossed its readable band in less, so
- * most cards were passed half drawn. The wheel now stops on every rest point it would cross, until
- * the card there has fully appeared (`ready`, from the Director). Then:
- * - a new wheel gesture moves on at once, to the next card at most;
- * - gestures made while the card was still coming in are kept, not dropped, and carry the page on
- *   by themselves as soon as it is shown (Raju: "takes 2 to 3 scrolls to move to the next");
- * - the momentum that brought the page there cannot carry it past, unless the wheel keeps turning
- *   for `continuousMs`.
- * Leaving a card for one less than `glide` screens away, one gesture glides all the way to it (the
- * belt's outposts sit half a screen apart: two flicks each felt slow).
+ * Card stops (Raju, 2026-12-08: "the scroll skips the card before it appears"). The momentum of the
+ * gesture that brings the page onto a card's rest point stops there; it may carry on only if the
+ * wheel keeps turning for `continuousMs` after the page has arrived. Any new gesture moves on at
+ * once, in either direction, even while the page is still gliding in.
+ *
+ * 2026-12-11 (scroll sync fix, Raju: "takes too many scrolls, then moves on its own after a few
+ * seconds, forwards or backwards"): input is never queued and never waits for the card's entrance.
+ * The old detent kept wheel travel made while a card came in and released it up to a second later,
+ * and swallowed every gesture made during the glide onto a card. Now the page answers each wheel
+ * event in the same frame, and only ever moves where the wheel last asked.
+ *
+ * Leaving a card for one less than `glide` screens away, one gesture glides all the way to it.
  * Leaving any card, one gesture carries the page at least to where that card has gone (`leave`,
- * the edge of its readable band): one notch used to move ~0.1 screen, slowed further in the dwell
- * band, and the card hung on for 2-3 notches (Raju, 2026-12-08: "sticky, takes 3 scrolls to move").
- * Never past the next card.
- * Keyboard, scrollbar, touch and jumps are native and unaffected. Distances are px.
+ * the edge of its readable band), never past the next card. Keyboard, scrollbar, touch and jumps
+ * are native and unaffected. Distances are px.
  */
-export const DETENT = { tolerance: 3, continuousMs: 900, glide: 0.65 } as const;
+export const DETENT = { tolerance: 3, continuousMs: 450, glide: 0.65 } as const;
 
 /**
  * Where the card at a rest point has gone, scrolling away from it in direction `dir` (page px);
@@ -120,26 +118,17 @@ function pastCard(held: number, to: number, leave?: CardExit): number {
 }
 
 export interface Detent {
-  /** The rest point the page is resting on, if any. */
+  /** The rest point the wheel's target was stopped on, if any. */
   at: number | null;
-  /** When it got there (ms) and which wheel stream brought it. */
-  since: number;
+  /** The wheel stream whose momentum was stopped there. */
   stream: number;
-  /** Wheel travel asked for while the card was still coming in (signed px). */
-  pending: number;
-  /** The page may leave `at` (the card has been shown and the wheel asked to go on). */
-  open: boolean;
+  /** When the page itself arrived on it (ms), or null while it is still gliding in. */
+  arrived: number | null;
 }
 
-export const createDetent = (): Detent => ({
-  at: null,
-  since: 0,
-  stream: -1,
-  pending: 0,
-  open: false,
-});
+export const createDetent = (): Detent => ({ at: null, stream: -1, arrived: null });
 
-/** The rest point the page is at (the nearest within tolerance), if any. */
+/** The rest point at `y` (the nearest within tolerance), if any. */
 function restNear(rests: readonly number[], y: number): number | null {
   let best: number | null = null;
   for (const r of rests) {
@@ -165,23 +154,11 @@ export function detentRests(px: readonly number[]): number[] {
   return out;
 }
 
-/** Each frame: notes when the page arrives on a rest point (and leaves it). */
-export function noteArrival(
-  d: Detent,
-  rests: readonly number[],
-  y: number,
-  now: number,
-  stream: number,
-): void {
-  const r = restNear(rests, y);
-  if (r === null) d.at = null;
-  else if (d.at !== r) {
-    d.at = r;
-    d.since = now;
-    d.stream = stream;
-    d.pending = 0;
-    d.open = false;
-  }
+/** Each frame: notes when the page itself reaches the stop (the hold is timed from then). */
+export function noteArrival(d: Detent, y: number, now: number): void {
+  if (d.at === null) return;
+  if (Math.abs(d.at - y) <= DETENT.tolerance) d.arrived ??= now;
+  else if (d.arrived !== null) d.at = null; // the page left by other means (keyboard, jump)
 }
 
 /**
@@ -201,9 +178,8 @@ function toNextStop(rests: readonly number[], base: number, to: number, glide = 
 }
 
 /**
- * The wheel's new target, held so that it never crosses a rest point before its card has been
- * shown. `from` is the target before this event; `rests` are sorted ascending; `ready` says the
- * card at the page's rest point has fully appeared.
+ * The wheel's new target. `from` is the target before this event, `target` where the event asks to
+ * go, `stream` the wheel stream it belongs to; `rests` are sorted ascending.
  */
 export function detent(
   d: Detent,
@@ -212,47 +188,31 @@ export function detent(
   target: number,
   now: number,
   stream: number,
-  ready: boolean,
   viewportH = 0,
   leave?: CardExit,
 ): number {
   if (target === from) return target;
   const held = restNear(rests, from);
-  if (held !== null && !(d.at === held && d.open)) {
-    // still arriving: the momentum may not carry it past
-    if (d.at !== held) return held;
-    const fresh = stream !== d.stream || now - d.since >= DETENT.continuousMs;
-    if (!fresh) return held;
-    if (!ready) {
-      d.pending += target - from;
-      return held;
-    }
-    d.open = true;
-    d.pending = 0;
-    return toNextStop(rests, held, pastCard(held, target, leave), DETENT.glide * viewportH);
+  if (held !== null) {
+    // the momentum that stopped here may not carry it past, unless the wheel keeps on turning
+    const momentum =
+      d.at === held &&
+      stream === d.stream &&
+      (d.arrived === null || now - d.arrived < DETENT.continuousMs);
+    if (momentum) return held;
+    d.at = null;
+    const on = toNextStop(rests, held, pastCard(held, target, leave), DETENT.glide * viewportH);
+    return stopOn(d, rests, on, stream);
   }
-  return toNextStop(rests, held ?? from, target);
+  return stopOn(d, rests, toNextStop(rests, from, target), stream);
 }
 
-/**
- * Each frame, once the card is shown: the travel asked for while it came in, as the new target
- * (to the next card at most), or null when there is nothing to release.
- */
-export function releaseQueued(
-  d: Detent,
-  rests: readonly number[],
-  ready: boolean,
-  viewportH = 0,
-  leave?: CardExit,
-): number | null {
-  if (d.at === null || d.open || d.pending === 0 || !ready) return null;
-  d.open = true;
-  const to = toNextStop(
-    rests,
-    d.at,
-    pastCard(d.at, d.at + d.pending, leave),
-    DETENT.glide * viewportH,
-  );
-  d.pending = 0;
+/** A target that lands on a rest point stops this stream's momentum there. */
+function stopOn(d: Detent, rests: readonly number[], to: number, stream: number): number {
+  if (restNear(rests, to) === to) {
+    d.at = to;
+    d.stream = stream;
+    d.arrived = null;
+  }
   return to;
 }
