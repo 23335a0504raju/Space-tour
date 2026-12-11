@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import gsap from 'gsap';
 import type { CardExit } from './pacing.ts';
+import { writePage } from './pagePosition.ts';
 import {
   admitWheel,
   chargeBurst,
@@ -29,11 +30,20 @@ export function usePacedWheel(
 ): void {
   useEffect(() => {
     if (!enabled) return;
-    let target = window.scrollY;
-    let last = window.scrollY;
+    // the follower's exact position (fractional px): the page itself only keeps whole pixels, and
+    // the story reads this value through pagePosition.ts, so a glide is smooth, not 1-2-1-2 px steps
+    let pos = window.scrollY;
+    let target = pos;
     const burst = createBurst();
     const stop = createDetent();
     const max = () => document.documentElement.scrollHeight - window.innerHeight;
+    // someone else moved the page (keyboard, scrollbar, jump): carry on from where it really is
+    const resync = () => {
+      if (Math.abs(window.scrollY - Math.round(pos)) <= 2) return false;
+      pos = window.scrollY;
+      target = pos;
+      return true;
+    };
 
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return; // pinch-zoom
@@ -43,36 +53,31 @@ export function usePacedWheel(
       const vh = window.innerHeight;
       // a fling that has already carried about one chapter: ignore the rest of its momentum
       if (!admitWheel(burst, performance.now(), vh)) return;
-      // someone else moved the page (keyboard, jump): start from where it really is
-      if (Math.abs(window.scrollY - last) > 2) target = window.scrollY;
+      resync();
       const step = wheelStep(e.deltaY, e.deltaMode, vh);
       // a reversal turns the page at once: the glide still owed the old way is dropped (it used to
       // carry the page on, then bring it back a moment later)
-      if (Math.sign(step) !== Math.sign(target - window.scrollY)) target = window.scrollY;
+      if (Math.sign(step) !== Math.sign(target - pos)) target = pos;
       const from = target;
       target = Math.min(max(), Math.max(0, target + step));
       const r = rests();
       target = detent(stop, r, from, target, performance.now(), burst.stream, vh, leave);
       // a stop (or the glide to one) is reached whole; any other target stays near the page (a card's
       // exit, 0.2-0.4 screens away, is well inside the lead)
-      if (!r.includes(target)) target = clampLead(window.scrollY, target, vh);
+      if (!r.includes(target)) target = clampLead(pos, target, vh);
     };
     const tick = () => {
-      noteArrival(stop, window.scrollY, performance.now());
-      if (Math.abs(window.scrollY - last) > 2) {
-        target = window.scrollY;
-        last = window.scrollY;
-        return;
-      }
-      const vh = window.innerHeight;
-      if (target === window.scrollY) return;
-      const next = follow(window.scrollY, target, gsap.ticker.deltaRatio());
-      chargeBurst(burst, next - window.scrollY, target - window.scrollY, vh);
-      window.scrollTo({ top: next, behavior: 'instant' });
-      last = window.scrollY;
+      if (resync()) return;
+      noteArrival(stop, pos, performance.now());
+      if (target === pos) return;
+      const next = follow(pos, target, gsap.ticker.deltaRatio());
+      chargeBurst(burst, next - pos, target - pos, window.innerHeight);
+      pos = next;
+      writePage(pos);
     };
     window.addEventListener('wheel', onWheel, { passive: false });
-    gsap.ticker.add(tick);
+    // before the scene renders this tick (R3F advances on the same ticker), so it shows this step
+    gsap.ticker.add(tick, false, true);
     return () => {
       window.removeEventListener('wheel', onWheel);
       gsap.ticker.remove(tick);

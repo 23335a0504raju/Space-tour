@@ -76,14 +76,15 @@ export function wheelStep(deltaY: number, deltaMode: number, viewportH: number):
   return Math.max(-cap, Math.min(cap, px));
 }
 
-/** One follower step toward `target`; `ratio` = frame time / (1/60 s). Frame-rate independent. */
+/**
+ * One follower step toward `target`; `ratio` = frame time / (1/60 s). Frame-rate independent.
+ * Positions are exact (fractional px, pagePosition.ts): no whole-pixel minimum step, which made
+ * the last few pixels of every glide crawl at a constant 1 px a frame.
+ */
 export function follow(current: number, target: number, ratio: number): number {
   const gap = target - current;
-  if (Math.abs(gap) <= 1) return target;
-  const step = gap * (1 - Math.pow(1 - PACING.ease, ratio));
-  // at least a whole pixel: the page scrolls in whole pixels, and smaller steps rounded back to
-  // where it was, so it never reached a target a few pixels away (a card stop)
-  return current + (Math.abs(step) < 1 ? Math.sign(gap) : step);
+  if (Math.abs(gap) <= 0.2) return target;
+  return current + gap * (1 - Math.pow(1 - PACING.ease, ratio));
 }
 
 /**

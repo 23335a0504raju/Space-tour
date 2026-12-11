@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { onPageWrite, pageY } from './pagePosition.ts';
 
 gsap.registerPlugin(ScrollTrigger);
 // Mobile address-bar show/hide must not re-map progress (STACK_DECISIONS.md §3.6).
@@ -66,20 +67,43 @@ export function useScrollMaster(
       },
     });
 
+    const direct = scrub === true;
     const trigger = ScrollTrigger.create({
       trigger: track,
       start: 'top top',
       end: 'bottom bottom',
-      scrub,
-      animation: timeline,
+      // followed directly, the master seeks the timeline itself (below); a numeric scrub (spikes)
+      // keeps ScrollTrigger's own catch-up tween
+      ...(direct ? {} : { scrub, animation: timeline }),
       onUpdate: (self) => {
         state.scrollProgress = self.progress;
       },
     });
 
+    // Direct follow (2026-12-11, scroll smoothness fix): the story is seeked from the page's exact
+    // position (pagePosition.ts), not the browser's whole pixels, and in the same frame the page
+    // moves: first on the ticker, before the scene renders (native scrolling: keyboard, scrollbar,
+    // touch), and again at once whenever the wheel follower, the autopilot or a flight writes it.
+    let unsync = () => {};
+    const drive = () => {
+      const span = trigger.end - trigger.start;
+      const p = span > 0 ? Math.min(1, Math.max(0, (pageY() - trigger.start) / span)) : 0;
+      if (p !== timeline.progress()) timeline.progress(p);
+    };
+    if (direct) {
+      drive();
+      gsap.ticker.add(drive, false, true);
+      const off = onPageWrite(drive);
+      unsync = () => {
+        gsap.ticker.remove(drive);
+        off();
+      };
+    }
+
     triggerRef.current = trigger;
     timelineRef.current = timeline;
     return () => {
+      unsync();
       trigger.kill();
       timeline.kill();
       triggerRef.current = null;

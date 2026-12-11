@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import { writePage } from './pagePosition.ts';
 
 /**
  * One way of travelling between cards (Raju, 2026-12-08: "taking some long time to move ... use
@@ -55,7 +56,7 @@ export function flyTo(top: number): void {
     y: top,
     duration: flightDuration(top - from, window.innerHeight),
     ease: easeInOut,
-    onUpdate: () => window.scrollTo({ top: at.y, behavior: 'instant' }),
+    onUpdate: () => writePage(at.y),
     onComplete: () => {
       active = null;
       cancelInput?.();

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import gsap from 'gsap';
 import { useJourneyStore } from '../store.ts';
 import { createPilot, pilotDone, pilotStep } from './autopilot.ts';
+import { writePage } from './pagePosition.ts';
 
 /**
  * Runs the autopilot (autopilot.ts) while the store says it is on: on the GSAP ticker, the one
@@ -20,19 +21,24 @@ export function useAutopilot(
     const stop = () => useJourneyStore.getState().setAutopilot(false);
     const pilot = createPilot(window.scrollY);
     let written = window.scrollY;
+    let exact = window.scrollY;
 
     const tick = () => {
       if (document.querySelector('dialog[open]')) return stop();
       // someone else moved the page (a jump, the keyboard): fly on from there
       if (Math.abs(window.scrollY - written) > 2) {
         pilot.pos = window.scrollY;
+        exact = pilot.pos;
         pilot.holdAt = null;
         pilot.leg = null;
       }
       const end = document.documentElement.scrollHeight - window.innerHeight;
       const y = pilotStep(pilot, rests(), performance.now(), window.innerHeight, cardShown(), end);
-      if (Math.round(y) !== Math.round(window.scrollY))
-        window.scrollTo({ top: y, behavior: 'instant' });
+      // exact position for the story (pagePosition.ts), every frame, not only on whole pixels
+      if (y !== exact) {
+        writePage(y);
+        exact = y;
+      }
       written = window.scrollY;
       if (pilotDone(pilot, end)) stop();
     };
@@ -47,7 +53,8 @@ export function useAutopilot(
     window.addEventListener('touchstart', take, opts);
     window.addEventListener('pointerdown', take, opts);
     window.addEventListener('keydown', take, opts);
-    gsap.ticker.add(tick);
+    // before the scene renders this tick, so the frame shows this step
+    gsap.ticker.add(tick, false, true);
     return () => {
       gsap.ticker.remove(tick);
       window.removeEventListener('wheel', take, opts);

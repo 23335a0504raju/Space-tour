@@ -136,9 +136,16 @@ describe('scroll pacing', () => {
   });
 
   describe('card stops', () => {
-    it('the follower reaches a target a few pixels away (whole-pixel scrolling)', () => {
+    it('the follower reaches a target a few pixels away, smoothly (no whole-pixel crawl)', () => {
       let y = 3193;
-      for (let i = 0; i < 10; i += 1) y = Math.round(follow(y, 3196, 1));
+      let prev = 3196 - y;
+      for (let i = 0; i < 60; i += 1) {
+        const next = follow(y, 3196, 1);
+        // every step is smaller than the last: an ease, never a constant 1 px a frame
+        if (next !== 3196) expect(next - y).toBeLessThan(prev);
+        prev = next - y;
+        y = next;
+      }
       expect(y).toBe(3196);
     });
     const rests = [1000, 2000];
