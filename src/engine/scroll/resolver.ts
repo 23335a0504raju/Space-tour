@@ -92,10 +92,88 @@ export interface DwellOptions {
   readonly flatness: number;
 }
 
+/** A dwell curve: knots (s → t) and the slope at each (monotone cubic, PCHIP). */
+interface DwellCurve {
+  readonly s: number[];
+  readonly t: number[];
+  readonly m: number[];
+}
+
+const curves = new WeakMap<readonly number[], Map<string, DwellCurve>>();
+const NO_RESTS: readonly number[] = [];
+
+function dwellCurve(restPoints: readonly number[], width: number, flatness: number): DwellCurve {
+  const key = `${width}|${flatness}`;
+  let byOpts = curves.get(restPoints);
+  const hit = byOpts?.get(key);
+  if (hit) return hit;
+  // the same knots as the piecewise-linear v1 (band edges), plus each rest point itself
+  const s: number[] = [0];
+  const t: number[] = [0];
+  const push = (x: number, y: number) => {
+    const last = s.length - 1;
+    if (x > s[last]! && y >= t[last]!) {
+      s.push(x);
+      t.push(y);
+    }
+  };
+  const sorted = [...restPoints].sort((x, y) => x - y);
+  sorted.forEach((r, k) => {
+    // close cards: each band takes at most 30 % of the gap to its neighbour, so the story never
+    // crams the move between two cards into a sliver of scroll (sc04's three cards: 9× speed
+    // over 34 px, read as a jolt between two stalls)
+    const gaps = [sorted[k - 1], sorted[k + 1]]
+      .filter((n) => n !== undefined)
+      .map((n) => Math.abs(r - n));
+    const half = Math.min(width / 2, ...gaps.map((g) => 0.3 * g));
+    const a = Math.max(r - half, s[s.length - 1]!);
+    const b = Math.min(r + half, 1);
+    if (b <= a) return;
+    const timeHalf = half * flatness;
+    push(a, Math.max(r - timeHalf, 0));
+    push(r, r);
+    push(b, Math.min(r + timeHalf, 1));
+  });
+  if (s[s.length - 1]! < 1) {
+    s.push(1);
+    t.push(1);
+  }
+  // Fritsch–Carlson slopes: monotone, C1, and through every knot
+  const n = s.length;
+  const d: number[] = [];
+  for (let i = 0; i < n - 1; i += 1) d.push((t[i + 1]! - t[i]!) / (s[i + 1]! - s[i]!));
+  const m: number[] = new Array<number>(n).fill(0);
+  m[0] = d[0] ?? 1;
+  m[n - 1] = d[n - 2] ?? 1;
+  for (let i = 1; i < n - 1; i += 1) {
+    const d0 = d[i - 1]!;
+    const d1 = d[i]!;
+    if (d0 <= 0 || d1 <= 0) continue;
+    const h0 = s[i]! - s[i - 1]!;
+    const h1 = s[i + 1]! - s[i]!;
+    const w1 = 2 * h1 + h0;
+    const w2 = h1 + 2 * h0;
+    m[i] = (w1 + w2) / (w1 / d0 + w2 / d1);
+  }
+  const curve = { s, t, m };
+  if (!byOpts) {
+    byOpts = new Map();
+    curves.set(restPoints, byOpts);
+  }
+  byOpts.set(key, curve);
+  return curve;
+}
+
 /**
- * Remaps local scroll s → local time t so time nearly stops around each rest point
- * while scrolling continues (dwell zones without scroll locking).
- * Piecewise linear, monotonic, and fixes 0 → 0 and 1 → 1.
+ * Remaps local scroll s → local time t so time nearly slows to a stop around each rest point
+ * while scrolling continues (dwell zones without scroll locking). Monotonic, fixes 0 → 0, 1 → 1
+ * and each rest point → itself.
+ *
+ * 2026-12-11 (Raju: scenes "feel stuck"): v1 was piecewise linear, so the story's speed changed in
+ * one frame at every band edge: from about 1.2× (or more, between close cards) straight to a
+ * quarter, and back. Under a steady glide the world braked hard as each card came up. The curve now
+ * passes through the same points with a monotone cubic (C1): the speed eases down into each rest
+ * and back up, with the same timing for every card.
  */
 export function dwell(
   s: number,
@@ -105,25 +183,18 @@ export function dwell(
   { width, flatness }: DwellOptions = { width: 0.16, flatness: 0.25 },
 ): number {
   const x = clamp01(s);
-  const knots: Array<[number, number]> = [[0, 0]];
-  const half = width / 2;
-  for (const r of [...restPoints].sort((a, b) => a - b)) {
-    const [prevS] = knots[knots.length - 1] ?? [0, 0];
-    const a = Math.max(r - half, prevS);
-    const b = Math.min(r + half, 1);
-    if (b <= a) continue;
-    const timeHalf = half * flatness;
-    knots.push([a, Math.max(r - timeHalf, 0)], [b, Math.min(r + timeHalf, 1)]);
-  }
-  knots.push([1, 1]);
-
-  for (let i = 1; i < knots.length; i += 1) {
-    const [s0, t0] = knots[i - 1] ?? [0, 0];
-    const [s1, t1] = knots[i] ?? [1, 1];
-    if (x <= s1) {
-      if (s1 === s0) return t1;
-      return t0 + ((x - s0) / (s1 - s0)) * (t1 - t0);
-    }
-  }
-  return 1;
+  const c = dwellCurve(restPoints.length ? restPoints : NO_RESTS, width, flatness);
+  let i = 0;
+  while (i < c.s.length - 2 && x > c.s[i + 1]!) i += 1;
+  const s0 = c.s[i]!;
+  const h = c.s[i + 1]! - s0;
+  const u = (x - s0) / h;
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return clamp01(
+    (2 * u3 - 3 * u2 + 1) * c.t[i]! +
+      (u3 - 2 * u2 + u) * h * c.m[i]! +
+      (-2 * u3 + 3 * u2) * c.t[i + 1]! +
+      (u3 - u2) * h * c.m[i + 1]!,
+  );
 }

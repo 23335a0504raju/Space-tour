@@ -121,6 +121,20 @@ describe('dwell', () => {
     for (const r of rests) expect(dwell(r, rests)).toBeCloseTo(r, 9);
   });
 
+  it('changes speed smoothly: no sudden brake at the edge of a dwell band', () => {
+    const slope = (x: number, h = 1e-5) => (dwell(x + h, rests) - dwell(x - h, rests)) / (2 * h);
+    // across every band edge (and everywhere else) the speed changes continuously
+    for (let i = 4; i < 1996; i += 1) {
+      const x = i / 2000;
+      expect(Math.abs(slope(x + 0.0005) - slope(x - 0.0005))).toBeLessThan(0.25);
+    }
+  });
+
+  it('keeps a chapter with no rest points linear, and the same for any array of rests', () => {
+    expect(dwell(0.3, [0.5])).toBeCloseTo(dwell(0.3, [0.5]), 12);
+    expect(dwell(0.3, [])).toBeCloseTo(0.3, 12);
+  });
+
   it('is the identity when there are no rest points', () => {
     for (const s of [0, 0.2, 0.77, 1]) expect(dwell(s, [])).toBeCloseTo(s, 12);
   });

@@ -31,13 +31,13 @@ describe('scroll pacing', () => {
 
   const DT = 1 / 60;
 
-  it('delivers one notch in full, gently: half in about 0.2 s, 90 % within 0.5 s', () => {
+  it('delivers one notch in full, gently: half in about 0.28 s, 90 % within 0.65 s', () => {
     const g = createGlide(0);
     const target = clampLead(0, wheelStep(100, 0, VH), VH);
-    for (let i = 0; i < 13; i += 1) glide(g, target, DT);
+    for (let i = 0; i < 17; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(42);
     expect(g.pos).toBeLessThan(58);
-    for (let i = 13; i < 30; i += 1) glide(g, target, DT);
+    for (let i = 17; i < 39; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(90);
     for (let i = 0; i < 120; i += 1) glide(g, target, DT);
     expect(g.pos).toBe(100);
@@ -59,6 +59,20 @@ describe('scroll pacing', () => {
     // after the peak it only slows, except the landing on the exact target (under 0.1 px)
     for (let i = peak + 1; i < steps.length; i += 1)
       if (steps[i]! > steps[i - 1]!) expect(steps[i]!).toBeLessThan(0.1);
+  });
+
+  it('a slowly turning wheel (6 notches a second) still glides at a steady speed', () => {
+    const g = createGlide(0);
+    let target = 0;
+    const steps: number[] = [];
+    for (let f = 0; f < 300; f += 1) {
+      if (f % 10 === 0) target = clampLead(g.pos, target + wheelStep(100, 0, VH), VH);
+      const from = g.pos;
+      glide(g, target, DT);
+      if (f >= 150) steps.push(g.pos - from);
+    }
+    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.15 * mean);
   });
 
   it('a steadily turning wheel glides at a steady speed (no pulse per notch)', () => {

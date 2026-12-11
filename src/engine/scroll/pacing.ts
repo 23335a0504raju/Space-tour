@@ -25,14 +25,15 @@ export const PACING = {
    */
   ease: 0.09,
   /**
-   * The wheel spring's smoothing time (s): one notch is half there in ~0.21 s and 90 % there in
-   * ~0.49 s, starting and ending gently; a wheel turning steadily keeps a steady speed (the pulse
-   * per notch at 10 notches a second is about a fifth of the old ease's).
+   * The wheel spring's smoothing time (s): one notch is half there in ~0.28 s and 90 % there in
+   * ~0.63 s, starting and ending gently; a wheel turning steadily keeps a steady speed (speed swing
+   * about ±2 % at 10 notches a second, ±6 % at 6, ±14 % at 4; the old exponential ease swung ±25 %
+   * and more). 2026-12-11: 0.25 → 0.32 (Raju: slow wheel turning smoother too).
    */
-  smoothTime: 0.25,
+  smoothTime: 0.32,
   /**
    * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
-   * Top speed maxLead / smoothTime ≈ 2.8 screens a second, so a steady wheel never saturates it.
+   * Top speed maxLead / smoothTime ≈ 2.2 screens a second, so a steady wheel never saturates it.
    */
   maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
