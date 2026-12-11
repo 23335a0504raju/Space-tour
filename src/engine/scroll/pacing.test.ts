@@ -10,7 +10,8 @@ import {
   chargeBurst,
   clampLead,
   createBurst,
-  follow,
+  createGlide,
+  glide,
   wheelStep,
 } from './pacing.ts';
 
@@ -28,52 +29,74 @@ describe('scroll pacing', () => {
     expect(wheelStep(1, 2, VH)).toBe(PACING.maxStep * VH);
   });
 
-  it('delivers one notch in full, in step with the wheel: half in about 0.13 s, 90 % within 0.45 s', () => {
-    let y = 0;
+  const DT = 1 / 60;
+
+  it('delivers one notch in full, gently: half in about 0.2 s, 90 % within 0.5 s', () => {
+    const g = createGlide(0);
     const target = clampLead(0, wheelStep(100, 0, VH), VH);
-    for (let i = 0; i < 8; i += 1) y = follow(y, target, 1);
-    expect(y).toBeGreaterThan(45);
-    expect(y).toBeLessThan(60);
-    for (let i = 8; i < 27; i += 1) y = follow(y, target, 1);
-    expect(y).toBeGreaterThan(90);
-    for (let i = 0; i < 120; i += 1) y = follow(y, target, 1);
-    expect(y).toBe(100);
+    for (let i = 0; i < 13; i += 1) glide(g, target, DT);
+    expect(g.pos).toBeGreaterThan(42);
+    expect(g.pos).toBeLessThan(58);
+    for (let i = 13; i < 30; i += 1) glide(g, target, DT);
+    expect(g.pos).toBeGreaterThan(90);
+    for (let i = 0; i < 120; i += 1) glide(g, target, DT);
+    expect(g.pos).toBe(100);
+    expect(g.vel).toBe(0);
+  });
+
+  it('starts and ends gently: the speed rises to one peak, then falls, never past the target', () => {
+    const g = createGlide(0);
+    const steps: number[] = [];
+    for (let i = 0; i < 90; i += 1) {
+      const from = g.pos;
+      glide(g, 300, DT);
+      steps.push(g.pos - from);
+      expect(g.pos).toBeLessThanOrEqual(300);
+    }
+    const peak = steps.indexOf(Math.max(...steps));
+    expect(peak).toBeGreaterThan(0);
+    for (let i = 1; i <= peak; i += 1) expect(steps[i]!).toBeGreaterThanOrEqual(steps[i - 1]!);
+    // after the peak it only slows, except the landing on the exact target (under 0.1 px)
+    for (let i = peak + 1; i < steps.length; i += 1)
+      if (steps[i]! > steps[i - 1]!) expect(steps[i]!).toBeLessThan(0.1);
+  });
+
+  it('a steadily turning wheel glides at a steady speed (no pulse per notch)', () => {
+    const g = createGlide(0);
+    let target = 0;
+    const steps: number[] = [];
+    for (let f = 0; f < 180; f += 1) {
+      if (f % 6 === 0) target = clampLead(g.pos, target + wheelStep(100, 0, VH), VH);
+      const from = g.pos;
+      glide(g, target, DT);
+      if (f >= 90) steps.push(g.pos - from);
+    }
+    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    // the old exponential ease swung about ±25 % around its mean at this rate
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.2 * mean);
   });
 
   it('keeps up with a brisk mouse wheel (10 notches per second) without losing input', () => {
-    let y = 0;
+    const g = createGlide(0);
     let target = 0;
     for (let f = 0; f < 120; f += 1) {
-      if (f % 6 === 0) target = clampLead(y, target + wheelStep(100, 0, VH), VH);
-      y = follow(y, target, 1);
+      if (f % 6 === 0) target = clampLead(g.pos, target + wheelStep(100, 0, VH), VH);
+      glide(g, target, DT);
     }
-    // let the glide settle, then every notch has arrived
-    for (let f = 0; f < 180; f += 1) y = follow(y, target, 1);
-    expect(y).toBe(2000);
+    for (let f = 0; f < 180; f += 1) glide(g, target, DT);
+    expect(g.pos).toBe(2000);
   });
 
-  it('speed is bounded smoothly by the lead: never more than maxLead × ease per frame', () => {
-    let y = 0;
+  it('speed is bounded smoothly by the lead: about maxLead / smoothTime at most', () => {
+    const g = createGlide(0);
     let target = 0;
     let fastest = 0;
-    for (let i = 0; i < 120; i += 1) {
-      target = clampLead(y, target + 400, VH); // input far beyond the lead, every frame
-      const next = follow(y, target, 1);
-      fastest = Math.max(fastest, next - y);
-      y = next;
+    for (let i = 0; i < 240; i += 1) {
+      target = clampLead(g.pos, target + 400, VH); // input far beyond the lead, every frame
+      glide(g, target, DT);
+      fastest = Math.max(fastest, g.vel);
     }
-    expect(fastest).toBeLessThanOrEqual(PACING.maxLead * VH * PACING.ease + 1e-6);
-  });
-
-  it('eases out without a constant-speed plateau (one ease, no cap)', () => {
-    let y = 0;
-    const steps: number[] = [];
-    for (let i = 0; i < 30; i += 1) {
-      const next = follow(y, 300, 1);
-      steps.push(next - y);
-      y = next;
-    }
-    for (let i = 1; i < steps.length; i += 1) expect(steps[i]!).toBeLessThan(steps[i - 1]!);
+    expect(fastest).toBeLessThanOrEqual((PACING.maxLead * VH) / PACING.smoothTime + 1e-6);
   });
 
   it('discards input beyond the lead instead of queueing it', () => {
@@ -86,18 +109,18 @@ describe('scroll pacing', () => {
   /** Same wiring as usePacedWheel: deltas[f] is the wheel delta at frame f (0 = no event). */
   function simulate(deltas: number[]): { screens: number; spent: number } {
     const burst = createBurst();
-    let y = 0;
+    const g = createGlide(0);
     let target = 0;
     const frames = deltas.length + 180;
     for (let f = 0; f < frames; f += 1) {
       const d = deltas[f] ?? 0;
       if (d && admitWheel(burst, f * (1000 / 60), VH))
-        target = clampLead(y, target + wheelStep(d, 0, VH), VH);
-      const next = follow(y, target, 1);
-      chargeBurst(burst, next - y, target - y, VH);
-      y = next;
+        target = clampLead(g.pos, target + wheelStep(d, 0, VH), VH);
+      const from = g.pos;
+      glide(g, target, DT);
+      chargeBurst(burst, g.pos - from, target - from, VH);
     }
-    return { screens: y / VH, spent: burst.spent };
+    return { screens: g.pos / VH, spent: burst.spent };
   }
 
   it('a hard trackpad flick (1 s of momentum) travels about one chapter', () => {
@@ -127,26 +150,36 @@ describe('scroll pacing', () => {
   });
 
   it('settles exactly on the target and is frame-rate independent', () => {
-    let a = 0;
-    for (let i = 0; i < 120; i += 1) a = follow(a, 100, 1);
-    expect(a).toBe(100);
-    let b = 0;
-    for (let i = 0; i < 60; i += 1) b = follow(b, 100, 2);
-    expect(b).toBe(100);
+    const a = createGlide(0);
+    const b = createGlide(0);
+    for (let i = 0; i < 120; i += 1) glide(a, 100, DT);
+    for (let i = 0; i < 60; i += 1) glide(b, 100, 2 * DT);
+    expect(a.pos).toBe(100);
+    expect(b.pos).toBe(100);
+    // midway, 30 fps and 60 fps agree to within a pixel
+    const c = createGlide(0);
+    const d = createGlide(0);
+    for (let i = 0; i < 12; i += 1) glide(c, 100, DT);
+    for (let i = 0; i < 6; i += 1) glide(d, 100, 2 * DT);
+    expect(Math.abs(c.pos - d.pos)).toBeLessThan(1);
+  });
+
+  it('arriving fast on a stop lands on it, never past it and back', () => {
+    const g = createGlide(0);
+    g.vel = 3000; // a fling's speed, 60 px short of a card
+    for (let i = 0; i < 60; i += 1) {
+      glide(g, 60, DT);
+      expect(g.pos).toBeLessThanOrEqual(60);
+    }
+    expect(g.pos).toBe(60);
   });
 
   describe('card stops', () => {
-    it('the follower reaches a target a few pixels away, smoothly (no whole-pixel crawl)', () => {
-      let y = 3193;
-      let prev = 3196 - y;
-      for (let i = 0; i < 60; i += 1) {
-        const next = follow(y, 3196, 1);
-        // every step is smaller than the last: an ease, never a constant 1 px a frame
-        if (next !== 3196) expect(next - y).toBeLessThan(prev);
-        prev = next - y;
-        y = next;
-      }
-      expect(y).toBe(3196);
+    it('the glide reaches a target a few pixels away, smoothly, and stops there', () => {
+      const g = createGlide(3193);
+      for (let i = 0; i < 60; i += 1) glide(g, 3196, DT);
+      expect(g.pos).toBe(3196);
+      expect(g.vel).toBe(0);
     });
     const rests = [1000, 2000];
     it('two rest points a pixel apart are one stop, and the wheel moves on from it', () => {

@@ -1,7 +1,10 @@
 /**
  * Wheel pacing: pure maths for the scroll governor (unit-tested; the DOM wiring is in
  * usePacedWheel.ts). Each wheel event moves a *target* by the full wheel delta; the page follows
- * it with one exponential ease (the only smoothing layer: the story follows the page directly).
+ * it with one critically damped spring (the only smoothing layer: the story follows the page
+ * directly). 2026-12-11 (steadier glide): the spring replaced a plain exponential ease, whose speed
+ * jumped at every wheel notch and decayed until the next, so a turning wheel pulsed; the spring
+ * keeps its speed from notch to notch.
  * A hard flick or trackpad momentum still travels about one chapter, never the whole story: the
  * target may not run far ahead of the page, and a fling's budget runs out.
  *
@@ -17,14 +20,19 @@ export const PACING = {
   /** Largest target change one wheel event can make (vh). A mouse notch (~100 px) passes whole. */
   maxStep: 0.3,
   /**
-   * Fraction of the remaining gap closed per 60 fps frame: ~50 % in 0.13 s, ~90 % in 0.42 s.
-   * 2026-12-11 (scroll sync fix): the step-3b ease (0.04, 90 % in ~1 s) left the page trailing the
-   * wheel by a second, which read as lag and "moving after a few seconds"; this still glides.
+   * Fraction of the remaining gap closed per 60 fps frame by a plain ease (the start gate's scroll
+   * hint uses it; the journey's wheel uses the spring below).
    */
   ease: 0.09,
   /**
+   * The wheel spring's smoothing time (s): one notch is half there in ~0.21 s and 90 % there in
+   * ~0.49 s, starting and ending gently; a wheel turning steadily keeps a steady speed (the pulse
+   * per notch at 10 notches a second is about a fifth of the old ease's).
+   */
+  smoothTime: 0.25,
+  /**
    * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
-   * Top speed maxLead × ease ≈ 3.8 screens a second, so a steady wheel never saturates it.
+   * Top speed maxLead / smoothTime ≈ 2.8 screens a second, so a steady wheel never saturates it.
    */
   maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
@@ -76,15 +84,38 @@ export function wheelStep(deltaY: number, deltaMode: number, viewportH: number):
   return Math.max(-cap, Math.min(cap, px));
 }
 
+/** The page's glide: exact position (fractional px) and speed (px/s). Mutable, per hook. */
+export interface Glide {
+  pos: number;
+  vel: number;
+}
+
+export const createGlide = (pos: number): Glide => ({ pos, vel: 0 });
+
 /**
- * One follower step toward `target`; `ratio` = frame time / (1/60 s). Frame-rate independent.
- * Positions are exact (fractional px, pagePosition.ts): no whole-pixel minimum step, which made
- * the last few pixels of every glide crawl at a constant 1 px a frame.
+ * One step of the critically damped spring toward `target` over `dt` seconds (frame-rate
+ * independent; the closed-form step of Unity's SmoothDamp). It never overshoots: a step that
+ * would pass the target lands on it and stops, so a card stop is never passed and come back to.
  */
-export function follow(current: number, target: number, ratio: number): number {
-  const gap = target - current;
-  if (Math.abs(gap) <= 0.2) return target;
-  return current + gap * (1 - Math.pow(1 - PACING.ease, ratio));
+export function glide(g: Glide, target: number, dt: number): void {
+  const omega = 2 / PACING.smoothTime;
+  const x = omega * Math.min(dt, 0.25);
+  const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = g.pos - target;
+  const temp = (g.vel + omega * change) * Math.min(dt, 0.25);
+  let pos = target + (change + temp) * decay;
+  let vel = (g.vel - omega * temp) * decay;
+  if (target - g.pos > 0 === pos > target) {
+    pos = target;
+    vel = 0;
+  }
+  // settled: the last fraction of a pixel lands exactly
+  if (Math.abs(target - pos) < 0.05 && Math.abs(vel) < 3) {
+    pos = target;
+    vel = 0;
+  }
+  g.pos = pos;
+  g.vel = vel;
 }
 
 /**
