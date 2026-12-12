@@ -115,7 +115,11 @@ function pass(
   return [
     ...(approach ? [[u - 0.05 * k, d - 15 * r] as const] : []),
     [u - 0.02 * k, d - 3.3 * r],
+    // 2026-12-12 (Raju: "while crossing the moon or other planets it still moves super fast"): the
+    // ship crawls while the planet is beside it, where it swings across the view fastest
+    [u - 0.01 * k, d - 0.8 * r],
     [u, d],
+    [u + 0.01 * k, d + 0.8 * r],
     [u + 0.02 * k, d + 3.3 * r],
     ...(approach ? [[u + 0.06 * k, d + 10 * r] as const] : []),
   ];
@@ -130,6 +134,12 @@ export const BELT_S = tourDistance('mars') + 0.4 * (tourDistance('jupiter') - to
  * time; SC07's cruise is longer in scroll to match (outboundTime.ts SECTION).
  */
 export const SC07_PASS = { moon: 0.36, mars: 0.577 } as const;
+/**
+ * How long each SC07 pass lasts in route time (pass() k). 0.6 → 1.2 on 2026-12-12 (Raju: "while
+ * crossing the moon or other planets it still moves super fast"); more would run into the craft
+ * stops on either side.
+ */
+export const SC07_PASS_K = 1.2;
 
 /** The craft the ship passes on SC07's legs (craft.ts), each with its slow-down. */
 export const SC07_STOPS: readonly CraftStop[] = CRAFT_STOPS(
@@ -152,8 +162,8 @@ export const SC07_ANCHORS: ReadonlyArray<readonly [number, number]> = (() => {
   const anchors: Array<readonly [number, number]> = [
     [0, 260],
     ...SC07_STOPS.flatMap(stall),
-    ...pass(SC07_PASS.moon, moon, tourRadius('moon'), 0.6, false),
-    ...pass(SC07_PASS.mars, mars, tourRadius('mars'), 0.6, false),
+    ...pass(SC07_PASS.moon, moon, tourRadius('moon'), SC07_PASS_K, false),
+    ...pass(SC07_PASS.mars, mars, tourRadius('mars'), SC07_PASS_K, false),
     [0.7, BELT_S],
     [1, BELT_S + 2600],
   ];

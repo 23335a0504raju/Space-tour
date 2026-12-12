@@ -1,4 +1,5 @@
 import { STOP_U } from '../space/craft.ts';
+import { SC07_PASS } from '../space/tour.ts';
 
 /**
  * SC07's time map (pure; unit-tested). The chapter has three parts in scroll order: the cruise past
@@ -13,9 +14,15 @@ import { STOP_U } from '../space/craft.ts';
  * so it is a fly-through now, not a tour); the run out 0.7. Raju, 2026-12-09: the flights from
  * planet to planet still took a little too long.
  */
-const CRUISE = 5.2;
+const CRUISE = 5.5; // 5.2 + 0.3 for slower Moon and Mars passes (2026-12-12, PASS_SLOW below)
 const BELT_SCREENS = 0.85;
-export const SC07_SCREENS = 6.75;
+export const SC07_SCREENS = 7.05;
+/**
+ * Raju, 2026-12-12: "while crossing the moon or other planets it still moves super fast, I need a
+ * little slow". Around each pass the route runs at `speed` of the cruise's pace over ±`half` route
+ * time (a smooth dip), and the cruise has the scroll that takes, so the legs keep their pace.
+ */
+const PASS_SLOW = { speed: 0.6, half: 0.03 } as const;
 export const SECTION = {
   from: CRUISE / SC07_SCREENS,
   to: (CRUISE + BELT_SCREENS) / SC07_SCREENS,
@@ -51,10 +58,23 @@ const table = (() => {
     const x = Math.min(1, Math.max(0, (t - at + blend) / (2 * blend)));
     return x * x * (3 - 2 * x);
   };
+  // the passes, in chapter time (the cruise's route time runs about linearly with it)
+  const passT = Object.values(SC07_PASS).map((u) => (u / U_IN) * SECTION.from);
+  const passHalf = (PASS_SLOW.half / U_IN) * SECTION.from;
+  const dip = (t: number) =>
+    passT.reduce((k, at) => {
+      const x = Math.min(1, Math.abs(t - at) / passHalf);
+      const bump = 0.5 + 0.5 * Math.cos(Math.PI * x);
+      return k * (1 - (1 - PASS_SLOW.speed) * bump);
+    }, 1);
+  // the cruise still reaches U_IN at SECTION.from: its pace outside the passes makes up the dips
+  let dipSum = 0;
+  for (let i = 0; i < N; i += 1) dipSum += dip(((i + 0.5) / N) * SECTION.from) / N;
+  const cruiseK = 1 / dipSum;
   const speed = (t: number) => {
     const a = step(t, SECTION.from);
     const b = step(t, SECTION.to);
-    return plateau[0] * (1 - a) + plateau[1] * (a - b) + plateau[2] * b;
+    return plateau[0] * cruiseK * dip(t) * (1 - a) + plateau[1] * (a - b) + plateau[2] * b;
   };
   const out = new Float64Array(N + 1);
   for (let i = 1; i <= N; i += 1) out[i] = (out[i - 1] ?? 0) + (speed((i - 0.5) / N) * 1) / N;

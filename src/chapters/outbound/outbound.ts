@@ -63,14 +63,14 @@ const rel: ShotKey[] = byTime([
     stopKeys(stop, sc07S, OUTPOSTS.some((o) => o.craftStop === i) ? hologram(stop).aim : 0),
   ),
   // the Moon: small ahead-right, growing on a long lens (between the Lunar Module and the pass)
-  { t: 0.342, position: [-18, 7, 46], target: [30, -6, -80], fov: 44 },
+  { t: 0.336, position: [-18, 7, 46], target: [30, -6, -80], fov: 44 },
   // ...beside the ship: the camera out to port looks across the ship at the Moon filling the
   // starboard side (then the Lunar Reconnaissance Orbiter stop, the Moon big behind it)
   { t: 0.36, position: [-75, 14, 34], target: [80, -14, 15], fov: 54 },
   // the cruise to Mars, behind the ship
   { t: 0.466, ...CHASE },
   // Mars (after MAVEN and Odyssey): ahead-right and a little high, growing...
-  { t: 0.559, position: [-18, 4, 46], target: [30, 6, -80], fov: 44 },
+  { t: 0.553, position: [-18, 4, 46], target: [30, 6, -80], fov: 44 },
   // ...beside the ship, seen from below-port across the ship (then the Mars Reconnaissance Orbiter)
   { t: 0.577, position: [-75, -8, 34], target: [80, 14, 15], fov: 54 },
   // toward the belt: behind and above the ship for parallax
