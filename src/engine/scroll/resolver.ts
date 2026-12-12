@@ -117,7 +117,23 @@ function dwellCurve(restPoints: readonly number[], width: number, flatness: numb
       t.push(y);
     }
   };
+  // 2026-12-12 (Raju: "while moving through planets the scroll is very fast"): with knots only at
+  // the band edges, the cubic spread each card's braking over the whole flight to the next card,
+  // so the middle of a long flight ran up to a third faster than its even cruise (SC07 past the
+  // Moon and Mars 1.06× → 1.40×). Where the gap allows, the speed now eases over one band width
+  // beside each band and cruises evenly in between (two knots on the straight line).
+  const ramp = width;
+  const cruiseTo = (x: number, y: number, fromRest: boolean, toRest: boolean) => {
+    const x0 = s[s.length - 1]!;
+    const y0 = t[t.length - 1]!;
+    const need = (fromRest ? ramp : 0) + (toRest ? ramp : 0);
+    if (!need || x - x0 <= need + ramp) return;
+    const slope = (y - y0) / (x - x0);
+    if (fromRest) push(x0 + ramp, y0 + slope * ramp);
+    if (toRest) push(x - ramp, y - slope * ramp);
+  };
   const sorted = [...restPoints].sort((x, y) => x - y);
+  let afterRest = false;
   sorted.forEach((r, k) => {
     // close cards: each band takes at most 30 % of the gap to its neighbour, so the story never
     // crams the move between two cards into a sliver of scroll (sc04's three cards: 9× speed
@@ -130,11 +146,14 @@ function dwellCurve(restPoints: readonly number[], width: number, flatness: numb
     const b = Math.min(r + half, 1);
     if (b <= a) return;
     const timeHalf = half * flatness;
+    cruiseTo(a, Math.max(r - timeHalf, 0), afterRest, true);
     push(a, Math.max(r - timeHalf, 0));
     push(r, r);
     push(b, Math.min(r + timeHalf, 1));
+    afterRest = true;
   });
   if (s[s.length - 1]! < 1) {
+    cruiseTo(1, 1, afterRest, false);
     s.push(1);
     t.push(1);
   }

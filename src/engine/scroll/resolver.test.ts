@@ -130,6 +130,14 @@ describe('dwell', () => {
     }
   });
 
+  it('cruises at an even speed between cards that are far apart (no race mid-flight)', () => {
+    const far = [0.1, 0.9];
+    const speed = (x: number, h = 1e-5) => (dwell(x + h, far) - dwell(x - h, far)) / (2 * h);
+    // the plain straight-line cruise between the two bands
+    const even = (0.9 - 0.02 - (0.1 + 0.02)) / (0.9 - 0.08 - (0.1 + 0.08));
+    for (let x = 0.4; x <= 0.6; x += 0.01) expect(speed(x)).toBeCloseTo(even, 6);
+  });
+
   it('keeps a chapter with no rest points linear, and the same for any array of rests', () => {
     expect(dwell(0.3, [0.5])).toBeCloseTo(dwell(0.3, [0.5]), 12);
     expect(dwell(0.3, [])).toBeCloseTo(0.3, 12);

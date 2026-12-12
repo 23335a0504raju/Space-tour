@@ -82,6 +82,10 @@ export const chapters: readonly ChapterMeta[] = [
     artStyle: 'realistic',
     screens: 2.6, // was 3 (Raju, 2026-12-09: the flights between planets a little shorter)
     restPoints: [0.25, 0.5, 0.75],
+    // short holds, as in SC07 (0.28 screens): with the default 0.42-screen holds the flight from
+    // one station to the next ran at up to 3× (Raju, 2026-12-12: "moving through planets the scroll
+    // is very fast")
+    dwell: { width: 0.28 / 2.6, flatness: 0.3 },
     navLabel: 'Projects',
     briefAnchor: 'projects',
   },
