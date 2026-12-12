@@ -574,7 +574,7 @@ function JourneyCanvas() {
   const setAssetsReady = useJourneyStore((s) => s.setAssetsReady);
 
   // Download the first scenes' files before any chapter mounts (the start gate shows the progress);
-  // from the title on, the visitor's next chapters follow (preloadAhead, below).
+  // once the opening is warm, the rest of the journey follows (preloadAhead, below).
   useEffect(() => {
     const { critical, unsubscribe } = preloadJourney();
     let live = true;
@@ -646,8 +646,8 @@ function JourneyCanvas() {
   const webgl = useJourneyStore((s) => s.webgl);
   const activeIndex = useJourneyStore((s) => s.activeIndex);
   const openingWarm = useJourneyStore((s) => s.openingWarm);
-  // the download window follows the visitor, from the title on: before it, the opening's warm-up
-  // has the bandwidth to itself (preload.ts; Phase 1, Batch 2)
+  // the whole journey downloads once the opening is warm (or the visitor is in): before that, the
+  // opening's warm-up has the bandwidth to itself (preload.ts)
   useEffect(() => {
     if (openingWarm || entered) preloadAhead(activeIndex, tier);
   }, [openingWarm, entered, activeIndex, tier]);

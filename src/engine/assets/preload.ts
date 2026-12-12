@@ -11,11 +11,14 @@ import { CHAPTER_ASSETS } from './chapterAssets.ts';
  * time, competing with the opening's warm-up for bandwidth. Now:
  *  - the start screen waits for the decoders and the opening's files only (SC02, which mounts SC03
  *    and primes SC04 behind the gate), for the visitor's tier;
- *  - once the title is up (Journey calls preloadAhead), the files of the visitor's chapter and the
- *    next AHEAD chapters follow, for that tier only, in journey order, and the window moves with
- *    the visitor;
- *  - blob copies of files only chapters well behind the visitor need are dropped (their loaders
- *    fetch them again if the visitor goes back).
+ *  - once the opening is warm (Journey calls preloadAhead), every other chapter's files follow, for
+ *    that tier only: from the visitor's chapter to the end of the journey, then the ones behind.
+ *    All are kept, so no chapter waits on the network when the visitor reaches it.
+ * 2026-12-12 (Raju: "while moving forward the site feels stuck ... the next models are getting
+ * loaded; load all at the start"): this was a window of the next three chapters that moved with
+ * the visitor and dropped files left behind, so a visitor scrolling at a steady pace caught up with
+ * the downloads. Now the whole journey (Balanced 27.6 MB, Low 16.9 MB) comes down from the start
+ * screen on.
  * Which chapter loads what, per tier, is measured: chapterAssets.ts (scripts/map-chapter-assets.ts).
  * Nothing changes what is drawn: a file not downloaded ahead is fetched by its own loader.
  */
@@ -28,12 +31,6 @@ export const DECODERS: readonly string[] = [
 
 /** Chapters whose files the start screen waits for (SC02's warm window covers SC02-SC04). */
 const OPENING: readonly string[] = ['sc02-room'];
-
-/** Chapters ahead of the visitor's whose files are downloaded. The warm window mounts one ahead,
- *  so this leaves two chapters of runway. */
-export const AHEAD = 3;
-/** Blob copies are kept for chapters this far behind the visitor (the warm window reaches one). */
-const BEHIND = 2;
 
 /** Not tied to a chapter: Project Bay images, plain <img> shown when a card is opened. Fetched
  *  last, once the visitor's chapters are in (they only warm the HTTP cache). */
@@ -81,17 +78,14 @@ export function criticalAssets(tier: QualityTier): readonly string[] {
 
 /** What to have downloaded with the visitor at chapter `index`, in the order it is needed. */
 export function windowAssets(index: number, tier: QualityTier): readonly string[] {
-  const ids = chapters.slice(Math.max(0, index), index + AHEAD + 1).map((c) => c.id);
-  // never more than keptAssets keeps: a wanted file dropped as "far behind" was fetched again,
-  // dropped again, … (the astronaut, ~170 times from SC10 on, when the opening's files were forced
-  // into every window)
+  const from = Math.max(0, Math.min(index, chapters.length - 1));
+  const ids = [...chapters.slice(from), ...chapters.slice(0, from).reverse()].map((c) => c.id);
   return unique([...DECODERS, ...ids.flatMap((id) => filesOf(id, tier))]);
 }
 
-/** Files whose blob copy is still worth keeping with the visitor at `index`. */
+/** Files whose blob copy is kept with the visitor at `index`: the whole journey's, for the tier. */
 export function keptAssets(index: number, tier: QualityTier): ReadonlySet<string> {
-  const ids = chapters.slice(Math.max(0, index - BEHIND), index + AHEAD + 1).map((c) => c.id);
-  return new Set([...DECODERS, ...ids.flatMap((id) => filesOf(id, tier)), ...PAGE_ASSETS]);
+  return new Set([...windowAssets(index, tier), ...PAGE_ASSETS]);
 }
 
 export interface PreloadProgress {

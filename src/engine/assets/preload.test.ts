@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { chapters } from '../../chapters/registry.ts';
 import { CHAPTER_ASSETS } from './chapterAssets.ts';
 import {
-  AHEAD,
   criticalAssets,
   DECODERS,
   keptAssets,
@@ -90,21 +89,21 @@ describe('download window', () => {
     expect(criticalAssets('low')).not.toContain('/assets/textures/milky_way_4k.ktx2');
   });
 
-  it('covers the visitor’s chapter and the next AHEAD, after the opening', () => {
+  it('wants the whole journey for the tier, from the visitor’s chapter on, then behind', () => {
     const i = chapters.findIndex((c) => c.id === 'sc07-outbound');
     const w = windowAssets(i, 'balanced');
     expect(w.slice(0, DECODERS.length)).toEqual(DECODERS);
-    // everything the window wants is kept, or it would be fetched, dropped and fetched again
-    const keep = keptAssets(i, 'balanced');
-    expect(w.filter((u) => !keep.has(u))).toEqual([]);
-    for (const c of chapters.slice(i, i + AHEAD + 1))
+    for (const c of chapters)
       for (const u of CHAPTER_ASSETS[c.id]!.balanced) expect(w).toContain(u);
-    const beyond = chapters[i + AHEAD + 1]!;
-    const onlyBeyond = CHAPTER_ASSETS[beyond.id]!.balanced.filter(
-      (u) =>
-        !chapters.slice(0, i + AHEAD + 1).some((c) => CHAPTER_ASSETS[c.id]!.balanced.includes(u)),
+    // the visitor's next chapters come before the ones left behind
+    const next = CHAPTER_ASSETS['sc08-jupiter']!.balanced.find(
+      (u) => !CHAPTER_ASSETS['sc02-room']!.balanced.includes(u),
+    )!;
+    const behind = CHAPTER_ASSETS['sc02-room']!.balanced.find(
+      (u) => !chapters.slice(i).some((c) => CHAPTER_ASSETS[c.id]!.balanced.includes(u)),
     );
-    for (const u of onlyBeyond) expect(w).not.toContain(u);
+    if (behind) expect(w.indexOf(next)).toBeLessThan(w.indexOf(behind));
+    expect(new Set(w).size).toBe(w.length);
   });
 
   it('never wants a file it would drop, at any chapter, on either tier', () => {
@@ -115,18 +114,8 @@ describe('download window', () => {
       });
   });
 
-  it('keeps what the window needs, and drops what only chapters far behind need', () => {
+  it('keeps every chapter’s files, behind the visitor too', () => {
     const i = chapters.findIndex((c) => c.id === 'sc11a-discipline');
-    const keep = keptAssets(i, 'balanced');
-    for (const u of windowAssets(i, 'balanced').filter(
-      (u) => !criticalAssets('balanced').includes(u),
-    ))
-      expect(keep.has(u)).toBe(true);
-    // the room is far behind by SC11a
-    expect(keep.has('/assets/models/bridge.glb')).toBe(
-      chapters
-        .slice(i - 2, i + AHEAD + 1)
-        .some((c) => CHAPTER_ASSETS[c.id]!.balanced.includes('/assets/models/bridge.glb')),
-    );
+    expect(keptAssets(i, 'balanced').has('/assets/models/bridge.glb')).toBe(true);
   });
 });
