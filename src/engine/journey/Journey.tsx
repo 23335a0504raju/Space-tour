@@ -37,7 +37,7 @@ import { flyTo } from '../scroll/flight.ts';
 import { useAutopilot } from '../scroll/useAutopilot.ts';
 import { usePacedWheel } from '../scroll/usePacedWheel.ts';
 import { useScrollMaster } from '../scroll/useScrollMaster.ts';
-import { preloadJourney } from '../assets/preload.ts';
+import { preloadAhead, preloadJourney } from '../assets/preload.ts';
 import {
   compileChapter,
   compileChapterInFrames,
@@ -574,7 +574,7 @@ function JourneyCanvas() {
   const setAssetsReady = useJourneyStore((s) => s.setAssetsReady);
 
   // Download the first scenes' files before any chapter mounts (the start gate shows the progress);
-  // the rest keep downloading in the background, in journey order, well ahead of the visitor.
+  // from the title on, the visitor's next chapters follow (preloadAhead, below).
   useEffect(() => {
     const { critical, unsubscribe } = preloadJourney();
     let live = true;
@@ -645,6 +645,12 @@ function JourneyCanvas() {
   const tier = useJourneyStore((s) => s.tier);
   const webgl = useJourneyStore((s) => s.webgl);
   const activeIndex = useJourneyStore((s) => s.activeIndex);
+  const openingWarm = useJourneyStore((s) => s.openingWarm);
+  // the download window follows the visitor, from the title on: before it, the opening's warm-up
+  // has the bandwidth to itself (preload.ts; Phase 1, Batch 2)
+  useEffect(() => {
+    if (openingWarm || entered) preloadAhead(activeIndex, tier);
+  }, [openingWarm, entered, activeIndex, tier]);
   const setWebgl = useJourneyStore((s) => s.setWebgl);
   const setNavigate = useJourneyStore((s) => s.setNavigate);
   const [reducedNotice, setReducedNotice] = useState(prefersReducedMotion);
