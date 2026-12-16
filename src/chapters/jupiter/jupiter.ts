@@ -16,8 +16,8 @@ import { jupiterFromPark } from '../space/tour.ts';
 
 /**
  * SC08 Jupiter story data (no React; unit-tested). The three installations hold still in the
- * chapter's local frame; the camera visits each at the rest points 0.25 / 0.5 / 0.75 (the overlay
- * panel sits on the opposite side of the frame from the station: right, left, right).
+ * chapter's local frame; the camera visits each at the rest points in RESTS (the overlay panel sits
+ * on the opposite side of the frame from the station: right, left, right, left).
  */
 /**
  * Jupiter itself is the tour's (space/tour.ts): ahead-left, about 15° across, while the ship parks.
@@ -48,7 +48,7 @@ export function jupiterShip(t: number, out: THREE.Vector3): THREE.Vector3 {
   return run(SHIP_PARK, SHIP_EXIT, (t - LEAVE) / (1 - LEAVE), 'in', out);
 }
 
-export type StationKind = 'traffic' | 'documents' | 'vault';
+export type StationKind = 'traffic' | 'documents' | 'vault' | 'map';
 export const STATIONS: ReadonlyArray<{
   readonly kind: StationKind;
   readonly position: readonly [number, number, number];
@@ -56,16 +56,22 @@ export const STATIONS: ReadonlyArray<{
   { kind: 'traffic', position: [-14, 3, -24] },
   { kind: 'documents', position: [9, 0, -30] },
   { kind: 'vault', position: [16, 14, -50] },
+  { kind: 'map', position: [38, 4, -62] },
 ];
+
+/** Where the camera rests at each installation; the overlay panels use the same points. */
+export const RESTS = [0.23, 0.41, 0.59, 0.76] as const;
 
 const keys: ShotKey[] = [
   { t: 0, position: [6, 10, 34], target: [14, -22, -150], fov: 56 },
   // station 1 on the left of the frame (panel on the right)
-  { t: 0.25, position: [-4, 4, -6], target: [-9, 2.5, -24], fov: 44 },
+  { t: RESTS[0], position: [-4, 4, -6], target: [-9, 2.5, -24], fov: 44 },
   // station 2 on the right (panel on the left)
-  { t: 0.5, position: [-2, 0, -10], target: [5, -2, -30], fov: 44 },
+  { t: RESTS[1], position: [-2, 0, -10], target: [5, -2, -30], fov: 44 },
   // station 3 on the left again
-  { t: 0.75, position: [8, 9, -20], target: [21, 13, -50], fov: 44 },
+  { t: RESTS[2], position: [8, 9, -20], target: [21, 13, -50], fov: 44 },
+  // station 4 on the right
+  { t: RESTS[3], position: [27, 4, -42], target: [34, 2, -62], fov: 44 },
   { t: 1, position: [12, 9, -6], target: [30, -4, -90], fov: 52 },
 ];
 
@@ -86,7 +92,7 @@ const pull = (k: ShotKey, s: readonly [number, number, number], k2: number): Sho
 });
 const portraitKeys: ShotKey[] = keys.map((k, i) => {
   const station = STATIONS[i - 1];
-  return station && i >= 1 && i <= 3 ? pull(k, station.position, 1.35) : k;
+  return station && i >= 1 && i <= STATIONS.length ? pull(k, station.position, 1.35) : k;
 });
 
 const ship = new THREE.Vector3();

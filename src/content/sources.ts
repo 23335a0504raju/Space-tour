@@ -26,6 +26,11 @@ export const SRC = {
   /** Raju, 2026-12-08: the Spotmies sites he "worked on and developed", with a screenshot of each. */
   userSites:
     'Raju, session 2026-12-08: Spotmies sites he worked on and developed, with screenshots',
+  /** Raju, 2026-12-16: the updated SmartWay write-up, the Vizag 3D write-up and both screenshots. */
+  userProjects: 'Raju, session 2026-12-16: SmartWay Traffic update and Vizag 3D, with screenshots',
+  repoSmartWay:
+    'README and dependencies of github.com/23335a0504raju/smartway-traffic (read 2026-12-16)',
+  repoVizag: 'README of github.com/23335a0504raju/VizagCity (read 2026-12-16)',
   // what each site says about itself, as shown in those screenshots
   siteSportsParamount: 'https://www.sportsparamount.com/',
   siteMutiny: 'https://mutinyx.in/',

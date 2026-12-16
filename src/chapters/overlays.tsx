@@ -7,6 +7,7 @@ import { CARD_REST, MOON_ANCHOR } from './homecoming/homecoming.ts';
 import { WORLD_TITLES, WorldTitleCard } from './anime/titles.tsx';
 import { FactText, shouldShow } from '../ui/FactText.tsx';
 import { PROJECT_MEDIA } from '../ui/projectMedia.ts';
+import { RESTS } from './jupiter/jupiter.ts';
 import { BEACONS_STOP, SC07_DWELL } from './outbound/outboundTime.ts';
 import { OUTPOSTS } from './outbound/outposts.ts';
 import { WorkCard } from './WorkCard.tsx';
@@ -339,8 +340,8 @@ const allOverlayDefs: readonly OverlayDef[] = [
   ...flagships.map((p, i): OverlayDef => ({
     key: `flagship-${p.id}`,
     chapterId: 'sc08-jupiter',
-    rest: [0.25, 0.5, 0.75][i] ?? 0.5,
-    band: 0.12, // rest points 0.25 apart: neighbours must not overlap
+    rest: RESTS[i] ?? 0.5,
+    band: 0.085, // rest points about 0.18 apart: neighbours must not overlap
     placement: i % 2 ? 'left' : 'right',
     label: p.name.value,
     variant: 'showcase',

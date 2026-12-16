@@ -1,4 +1,5 @@
 import { BEACONS_STOP, OUTPOST_STOPS, SC07_DWELL, SC07_SCREENS } from './outbound/outboundTime.ts';
+import { RESTS } from './jupiter/jupiter.ts';
 import type { ChapterMeta } from './types.ts';
 
 /**
@@ -80,12 +81,12 @@ export const chapters: readonly ChapterMeta[] = [
     title: 'Project Installations',
     act: 'transit',
     artStyle: 'realistic',
-    screens: 2.6, // was 3 (Raju, 2026-12-09: the flights between planets a little shorter)
-    restPoints: [0.25, 0.5, 0.75],
+    screens: 3.4, // four installations, each flight about as long as with three at 2.6
+    restPoints: [...RESTS],
     // short holds, as in SC07 (0.28 screens): with the default 0.42-screen holds the flight from
     // one station to the next ran at up to 3× (Raju, 2026-12-12: "moving through planets the scroll
     // is very fast")
-    dwell: { width: 0.28 / 2.6, flatness: 0.3 },
+    dwell: { width: 0.28 / 3.4, flatness: 0.3 },
     navLabel: 'Projects',
     briefAnchor: 'projects',
   },

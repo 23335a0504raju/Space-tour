@@ -75,7 +75,7 @@ test('journey: every rest point shows its content (screenshots for review)', asy
   const checks: Array<[string, number, string, RegExp]> = [
     // the final card, after the lift to the Moon (homecoming.ts CARD_REST)
     ['sc13-transmission', 0.9, 'Contact', /Open channel/],
-    ['sc08-jupiter', 0.25, 'SmartWay Traffic', /Creator & Lead Developer/],
+    ['sc08-jupiter', 0.23, 'SmartWay Traffic', /Creator & Lead Developer/],
     ['sc04-crew-record', 0.35, 'Experience', /Spotmies[\s\S]*Pit Solutions/i],
     ['sc04-crew-record', 0.525, 'Work at Spotmies LLP', /Sports Paramount[\s\S]*Mutiny/],
     ['sc04-crew-record', 0.7, 'Education', /MVGR College of Engineering/],
@@ -100,7 +100,7 @@ test('journey: in a short laptop window no card scrolls inside itself', async ({
   // the tallest cards
   for (const [id, r, label] of [
     ['sc04-crew-record', 0.525, /Work at Spotmies/],
-    ['sc08-jupiter', 0.5, /DocumentDB/],
+    ['sc08-jupiter', 0.41, /DocumentDB/],
     ['sc09-saturn', 0.75, /Technology stack/],
     ['sc11a-discipline', 0.48, /Certifications/],
     ['sc11a-discipline', 0.66, /Courses/],
@@ -137,7 +137,7 @@ test('journey: on a phone a swipe on any card moves the page, and nothing is cut
     });
   for (const [id, r, label] of [
     ['sc04-crew-record', 0.525, /Work at Spotmies/],
-    ['sc08-jupiter', 0.5, /DocumentDB/],
+    ['sc08-jupiter', 0.41, /DocumentDB/],
     ['sc09-saturn', 0.75, /Technology stack/],
     ['sc11a-discipline', 0.48, /Certifications/],
     ['sc11a-discipline', 0.66, /Courses/],
@@ -242,7 +242,7 @@ test('project bay: opens from an installation, traps scroll, Esc restores the ex
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
   const vp = page.viewportSize() ?? { width: 1440, height: 900 };
   const track = buildTrack(chapters, classifyAspect(vp.width, vp.height));
-  await scrollToProgress(page, progressFor(track, 'sc08-jupiter', 0.25));
+  await scrollToProgress(page, progressFor(track, 'sc08-jupiter', 0.23));
   await page.waitForTimeout(SETTLE_MS);
 
   const opener = panel(page, 'SmartWay Traffic').getByRole('button', { name: 'Open full details' });

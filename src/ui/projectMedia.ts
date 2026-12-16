@@ -7,6 +7,7 @@ export const PROJECT_MEDIA: Readonly<Record<string, string>> = {
   'smartway-traffic': '/assets/projects/smartway-traffic.webp',
   documentdb: '/assets/projects/documentdb.webp',
   stash: '/assets/projects/stash.webp',
+  'vizag-3d': '/assets/projects/vizag-3d.webp',
   // Spotmies work (the SC07 belt and the Mission Brief)
   'sports-paramount': '/assets/projects/sports-paramount.webp',
   mutiny: '/assets/projects/mutiny.webp',

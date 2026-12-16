@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createShotState } from '../../engine/camera/shots.ts';
-import { STATIONS, jupiterShot } from './jupiter.ts';
+import { RESTS, STATIONS, jupiterShot } from './jupiter.ts';
 
 describe('SC08 Jupiter', () => {
   it('has one distinct installation per flagship', () => {
-    expect(new Set(STATIONS.map((s) => s.kind)).size).toBe(3);
+    expect(new Set(STATIONS.map((s) => s.kind)).size).toBe(4);
   });
   it('at each rest point the camera looks at its own station', () => {
     const s = createShotState();
-    [0.25, 0.5, 0.75].forEach((t, i) => {
+    RESTS.forEach((t, i) => {
       jupiterShot(t, s);
       const dist = (p: readonly number[]) =>
         Math.hypot((p[0] ?? 0) - s.target.x, (p[1] ?? 0) - s.target.y, (p[2] ?? 0) - s.target.z);

@@ -19,7 +19,6 @@ const OUT = join(ROOT, 'public', 'assets', 'projects');
 const WIDTH = 1280;
 
 const FILES = [
-  ['traffic.png', 'smartway-traffic.webp'],
   ['docintel.png', 'documentdb.webp'],
   ['stash.png', 'stash.webp'],
 ] as const;
@@ -35,6 +34,28 @@ for (const [from, to] of FILES) {
     .toFile(out);
   console.log(
     `${from} → ${to}  ${info.width}×${info.height}  ${(statSync(out).size / 1024).toFixed(0)} KB  sha256 ${sha.slice(0, 7)}…${sha.slice(-4)}`,
+  );
+}
+
+/**
+ * Screenshots Raju supplied of his own projects (2026-12-16), cropped to leave out the browser bar
+ * and scroll bar. Crops are [left, top, width, height] in pixels.
+ */
+const OWN = [
+  ['smartway-sim', 'smartway-traffic', 0, 2, 1902, 1040],
+  ['vizag3d', 'vizag-3d', 0, 125, 1903, 1025],
+] as const;
+for (const [from, to, left, top, width, height] of OWN) {
+  const input = join(ROOT, 'raw-assets', 'work', `${from}.png`);
+  const sha = createHash('sha256').update(readFileSync(input)).digest('hex');
+  const out = join(OUT, `${to}.webp`);
+  const info = await sharp(input)
+    .extract({ left, top, width, height })
+    .resize({ width: WIDTH })
+    .webp({ quality: 82 })
+    .toFile(out);
+  console.log(
+    `${from}.png → ${to}.webp  ${info.width}×${info.height}  ${(statSync(out).size / 1024).toFixed(0)} KB  sha256 ${sha.slice(0, 7)}…${sha.slice(-4)}`,
   );
 }
 

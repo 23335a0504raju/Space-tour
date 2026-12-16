@@ -16,22 +16,35 @@ export const projects: readonly Project[] = [
     tier: 'diorama',
     name: fromSource('SmartWay Traffic', [SRC.portfolio, SRC.hero]),
     summary: fromSource(
-      'AI traffic and emergency detection management system using YOLOv8, FastAPI and Eclipse SUMO, detecting collisions, fire and congestion.',
-      [SRC.portfolio, SRC.postSmartWay],
-      'Q10 answered by the SmartWay LinkedIn post: YOLOv8 detection on camera frames, plus Eclipse SUMO simulation files as input "instead of relying purely on live cameras". The diorama may show both.',
+      "AI traffic monitoring system: YOLOv8 counts road vehicles and spots accidents and fire in video, and a 3D simulator compares three ways of controlling a junction's signals.",
+      [SRC.userProjects, SRC.repoSmartWay],
     ),
     role: fromSource('Creator & Lead Developer', P),
     stack: fromSource(
-      ['React', 'FastAPI', 'Node.js', 'PyTorch', 'YOLOv8', 'Supabase', 'Eclipse SUMO'],
-      P,
+      [
+        'React',
+        'three.js',
+        'Node.js',
+        'Express',
+        'FastAPI',
+        'PyTorch',
+        'YOLOv8',
+        'Google Gemini',
+        'Supabase',
+      ],
+      [SRC.repoSmartWay],
+      'Eclipse SUMO, listed by the old site, is no longer in the repository.',
     ),
     features: fromSource(
       [
-        'YOLOv8 computer-vision detection engine',
-        'Collision and fire detection',
-        'Eclipse SUMO traffic simulation integration',
+        'Vehicle counts by direction and type from a line drawn on a video, with an hourly estimate',
+        '3D junction simulator comparing fixed-time, Webster and queue-based signal control',
+        'Accident and fire detection, with email and WhatsApp alerts and an AI-written report',
+        "A counted direction can be loaded into the simulator as one road's traffic",
+        'Ambulance priority, and timed or manual road closures',
+        'Repeatable benchmarks across seven traffic scenarios, with charts',
       ],
-      P,
+      [SRC.userProjects, SRC.repoSmartWay],
     ),
     links: fromSource(
       {
@@ -41,7 +54,7 @@ export const projects: readonly Project[] = [
       },
       P,
     ),
-    image: img('traffic.png'),
+    image: fromSource('raw-assets/work/smartway-sim.png', [SRC.userProjects]),
   },
   {
     id: 'documentdb',
@@ -133,6 +146,51 @@ export const projects: readonly Project[] = [
       P,
     ),
     image: img('stash.png'),
+  },
+
+  {
+    id: 'vizag-3d',
+    tier: 'architecture',
+    name: fromSource('Vizag 3D', [SRC.userProjects, SRC.repoVizag]),
+    summary: fromSource(
+      'Interactive 3D map of Visakhapatnam built from open data, with 242,709 buildings, real terrain and roads, route planning and scheduled city buses.',
+      [SRC.userProjects, SRC.repoVizag],
+      'Bus positions come from timetables, not GPS; live updates are in development.',
+    ),
+    role: fromSource('Developer', [SRC.userProjects]),
+    stack: fromSource(
+      [
+        'React',
+        'TypeScript',
+        'CesiumJS',
+        'three.js',
+        'Zustand',
+        'Tailwind CSS',
+        'Vite',
+        'Python',
+        'Vercel',
+      ],
+      [SRC.userProjects, SRC.repoVizag],
+    ),
+    features: fromSource(
+      [
+        'Real terrain, coastline, roads and buildings, merged by a Python data pipeline',
+        'Scheduled city buses on 221 routes, with timetables and a trip planner',
+        'Walking, cycling and driving routes, and place search',
+        'Building tiles cut from 107 MB to 19.7 MB with Draco compression',
+        'Production cold start cut from 54 s to 17 s',
+      ],
+      [SRC.userProjects],
+      'Sizes and timings were measured on a development machine.',
+    ),
+    links: fromSource(
+      {
+        live: 'https://vizag-six.vercel.app/',
+        code: 'https://github.com/23335a0504raju/VizagCity',
+      },
+      [SRC.userProjects],
+    ),
+    image: fromSource('raw-assets/work/vizag3d.png', [SRC.userProjects]),
   },
 
   // ── Supporting (belt beacons → dossiers) ──────────────────────────────────
