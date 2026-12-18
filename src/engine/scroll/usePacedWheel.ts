@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import gsap from 'gsap';
-import type { CardExit } from './pacing.ts';
 import { writePage } from './pagePosition.ts';
 import {
   admitWheel,
@@ -8,10 +7,12 @@ import {
   clampLead,
   createBurst,
   createDetent,
+  createRecent,
   detent,
   createGlide,
   glide,
   noteArrival,
+  noteWheel,
   wheelStep,
 } from './pacing.ts';
 
@@ -19,16 +20,12 @@ import {
  * Desktop wheel/trackpad governor. Touch, keyboard, scrollbar drags and programmatic jumps stay
  * native: we only follow them (when the page moves by itself, the target re-syncs to it). Runs on
  * the GSAP ticker, the one clock. Disabled for reduced motion, where the journey is a photo story.
- * `rests()` gives the cards' rest points in page px (ascending): a gesture's momentum stops on each
- * (pacing.ts), and the next gesture moves on at once; `leave` where each card has gone, so one
- * gesture moves on from it. Every wheel event is answered in the frame it arrives: nothing is
- * queued or released later (2026-12-11 scroll sync fix).
+ * `rests()` gives the cards' rest points in page px (ascending): a fling's momentum stops on each
+ * (pacing.ts), and the next gesture moves on at once. A turning wheel is never stopped: one notch
+ * moves the page one notch, everywhere (2026-12-18). Every wheel event is answered in the frame it
+ * arrives: nothing is queued or released later (2026-12-11 scroll sync fix).
  */
-export function usePacedWheel(
-  enabled: boolean,
-  rests: () => readonly number[],
-  leave?: CardExit,
-): void {
+export function usePacedWheel(enabled: boolean, rests: () => readonly number[]): void {
   useEffect(() => {
     if (!enabled) return;
     // the follower's exact position (fractional px): the page itself only keeps whole pixels, and
@@ -37,6 +34,7 @@ export function usePacedWheel(
     let target = g.pos;
     const burst = createBurst();
     const stop = createDetent();
+    const recent = createRecent();
     const max = () => document.documentElement.scrollHeight - window.innerHeight;
     // someone else moved the page (keyboard, scrollbar, jump): carry on from where it really is
     const resync = () => {
@@ -57,6 +55,7 @@ export function usePacedWheel(
       if (!admitWheel(burst, performance.now(), vh)) return;
       resync();
       const step = wheelStep(e.deltaY, e.deltaMode, vh);
+      const fling = noteWheel(recent, performance.now(), step, vh);
       // a reversal turns the page at once: the glide still owed the old way is dropped (it used to
       // carry the page on, then bring it back a moment later)
       if (Math.sign(step) !== Math.sign(target - g.pos)) {
@@ -66,9 +65,11 @@ export function usePacedWheel(
       const from = target;
       target = Math.min(max(), Math.max(0, target + step));
       const r = rests();
-      target = detent(stop, r, from, target, performance.now(), burst.stream, vh, leave);
-      // a stop (or the glide to one) is reached whole; any other target stays near the page (a card's
-      // exit, 0.2-0.4 screens away, is well inside the lead)
+      // a fling (or the rest of one already stopped on a card) is stopped on the next card; a
+      // turning wheel passes cards like any other place
+      if (fling || stop.at !== null)
+        target = detent(stop, r, from, target, performance.now(), burst.stream);
+      // a stop is reached whole; any other target stays near the page
       if (!r.includes(target)) target = clampLead(g.pos, target, vh);
     };
     const tick = () => {
@@ -87,5 +88,5 @@ export function usePacedWheel(
       window.removeEventListener('wheel', onWheel);
       gsap.ticker.remove(tick);
     };
-  }, [enabled, rests, leave]);
+  }, [enabled, rests]);
 }

@@ -11,6 +11,7 @@ import { RESTS } from './jupiter/jupiter.ts';
 import { BEACONS_STOP, SC07_DWELL } from './outbound/outboundTime.ts';
 import { OUTPOSTS } from './outbound/outposts.ts';
 import { WorkCard } from './WorkCard.tsx';
+import { chapters } from './registry.ts';
 import { OutpostCard, outpostProjects } from './OutpostCard.tsx';
 import styles from './overlays.module.css';
 
@@ -524,6 +525,19 @@ const allOverlayDefs: readonly OverlayDef[] = [
   },
 ];
 
-export const overlayDefs: readonly OverlayDef[] = allOverlayDefs.filter(
-  (d) => d.available?.() ?? true,
-);
+/**
+ * The furthest (in screens) a card stays on either side of its rest point. Bands are written as a
+ * share of their chapter, so in a long chapter a card lingered for many notches (SC06: 0.31 screens
+ * each side, about three notches; Raju: "takes 3 scrolls to move on"). It used to be the wheel that
+ * glided the page past a card; since 2026-12-18 one notch is one notch everywhere, and the cards
+ * leave within about one and a half notches instead.
+ */
+export const MAX_BAND_SCREENS = 0.16;
+const screensOf = (id: string) => chapters.find((c) => c.id === id)?.screens ?? 1;
+
+export const overlayDefs: readonly OverlayDef[] = allOverlayDefs
+  .filter((d) => d.available?.() ?? true)
+  .map((d) => ({
+    ...d,
+    band: Math.min(d.band ?? 0.16, MAX_BAND_SCREENS / screensOf(d.chapterId)),
+  }));

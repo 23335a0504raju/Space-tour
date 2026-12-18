@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DETENT,
+  createRecent,
+  noteWheel,
   PACING,
   createDetent,
   detent,
@@ -17,6 +19,23 @@ import {
 
 const VH = 900;
 
+describe('fling or turning wheel', () => {
+  it('a mouse wheel turned steadily, even quickly, is never a fling', () => {
+    const r = createRecent();
+    let fling = false;
+    // 12 notches a second of 100 px on a 900 px screen
+    for (let i = 0; i < 40; i += 1) fling ||= noteWheel(r, i * 83, 100, 900);
+    expect(fling).toBe(false);
+  });
+  it('a trackpad flick or a spun wheel is', () => {
+    const r = createRecent();
+    let fling = false;
+    // momentum events every 16 ms of 60 px
+    for (let i = 0; i < 12; i += 1) fling ||= noteWheel(r, i * 16, 60, 900);
+    expect(fling).toBe(true);
+  });
+});
+
 describe('scroll pacing', () => {
   it('passes a mouse notch whole and clamps a huge delta to one capped step', () => {
     expect(wheelStep(100, 0, VH)).toBe(100);
@@ -31,13 +50,14 @@ describe('scroll pacing', () => {
 
   const DT = 1 / 60;
 
-  it('delivers one notch in full, gently: half in about 0.28 s, 90 % within 0.65 s', () => {
+  it('delivers one notch in full, gently: half in about 0.22 s, 90 % within 0.5 s', () => {
+    // 2026-12-18: was half in 0.28 s, 90 % in 0.65 s, still moving 1.1–1.3 s after the notch
     const g = createGlide(0);
     const target = clampLead(0, wheelStep(100, 0, VH), VH);
-    for (let i = 0; i < 17; i += 1) glide(g, target, DT);
+    for (let i = 0; i < 13; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(42);
     expect(g.pos).toBeLessThan(58);
-    for (let i = 17; i < 39; i += 1) glide(g, target, DT);
+    for (let i = 13; i < 30; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(90);
     for (let i = 0; i < 120; i += 1) glide(g, target, DT);
     expect(g.pos).toBe(100);
@@ -72,7 +92,8 @@ describe('scroll pacing', () => {
       if (f >= 150) steps.push(g.pos - from);
     }
     const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
-    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.15 * mean);
+    // within about ±10 % (the faster response of 2026-12-18 costs a little steadiness here)
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.22 * mean);
   });
 
   it('a steadily turning wheel glides at a steady speed (no pulse per notch)', () => {
@@ -229,31 +250,12 @@ describe('scroll pacing', () => {
       noteArrival(d, 1000, 100);
       expect(detent(d, rests, 1000, 900, 150, 2)).toBe(900);
     });
-    it('leaving a card, one gesture glides to a next card less than glide screens away, and stops there', () => {
-      const near = [1000, 1400, 3000];
-      const d = createDetent();
-      // 400 px is within 0.65 of a 900 px screen
-      expect(detent(d, near, 1000, 1100, 50, 2, 900)).toBe(1400);
-      // the rest of that gesture does not carry it past the card it glided to
-      expect(detent(d, near, 1400, 1500, 100, 2, 900)).toBe(1400);
-      // a far card is not glided to
-      const e = createDetent();
-      expect(detent(e, near, 1400, 1500, 50, 3, 900)).toBe(1500);
-    });
-    it('leaving a card, one notch carries the page to where the card has gone (never past the next)', () => {
-      // the card at 1000 is gone 280 px either side of it (Raju: "takes 3 scrolls to move on")
-      const leave = (rest: number, dir: 1 | -1) => rest + dir * 280;
-      expect(detent(createDetent(), rests, 1000, 1100, 50, 2, 0, leave)).toBe(1280);
-      // a bigger gesture still goes further
-      expect(detent(createDetent(), rests, 1000, 1500, 50, 2, 0, leave)).toBe(1500);
-      // backwards too
-      expect(detent(createDetent(), rests, 2000, 1900, 50, 2, 0, leave)).toBe(1720);
-      // never past the next card
-      expect(detent(createDetent(), [1000, 1150], 1000, 1100, 50, 2, 0, leave)).toBe(1150);
-      // still held while the arriving gesture's momentum lasts
-      const k = createDetent();
-      expect(detent(k, rests, 900, 1100, 0, 1, 0, leave)).toBe(1000);
-      expect(detent(k, rests, 1000, 1100, 50, 1, 0, leave)).toBe(1000);
+    it('leaving a card is an ordinary notch: no glide on to the next card or past this one', () => {
+      // Raju, 2026-12-18: "one scroll moves several times" (one notch moved 229–498 px off a card)
+      expect(detent(createDetent(), [1000, 1400, 3000], 1000, 1100, 50, 2)).toBe(1100);
+      expect(detent(createDetent(), rests, 2000, 1900, 50, 2)).toBe(1900);
+      // still never past the next card in one go
+      expect(detent(createDetent(), [1000, 1150], 1000, 1300, 50, 2)).toBe(1150);
     });
     it('works the same scrolling back up', () => {
       const d = createDetent();

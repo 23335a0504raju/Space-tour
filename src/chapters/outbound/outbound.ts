@@ -55,8 +55,8 @@ const CHASE: Omit<ShotKey, 't'> = { position: [-20, 7, 46], target: [4, 0, -90],
 const rel: ShotKey[] = byTime([
   // SC06's departure chase (handoff.ts): below-behind, looking up past the ship
   { t: 0, ...CHASE_06_07 },
-  // look back over the stern: Earth's night side below and behind, the ship pulling away
-  { t: 0.03, position: [14, 6, -40], target: [0, -150, 260], fov: 50 },
+  // (2026-12-18: the look back over the stern at t 0.03 is gone. Between this key and the first
+  // craft stop it made two half turns in a third of a screen: one wheel notch spun the view.)
   // each craft stop: the eye beside the ship, the view following the craft past it
   // (the five with a site look a little to starboard, so craft and hologram clear the card)
   ...SC07_STOPS.flatMap((stop, i) =>

@@ -28,12 +28,15 @@ export const PACING = {
    * The wheel spring's smoothing time (s): one notch is half there in ~0.28 s and 90 % there in
    * ~0.63 s, starting and ending gently; a wheel turning steadily keeps a steady speed (speed swing
    * about ±2 % at 10 notches a second, ±6 % at 6, ±14 % at 4; the old exponential ease swung ±25 %
-   * and more). 2026-12-11: 0.25 → 0.32 (Raju: slow wheel turning smoother too).
+   * and more). 2026-12-11: 0.25 → 0.32 (Raju: slow wheel turning smoother too). 2026-12-18 → 0.24
+   * (Raju: "the scroll is not synced"): measured, each notch kept the page moving 1.1–1.3 s after
+   * the wheel stopped; now half there in ~0.22 s, 90 % in ~0.47 s, settled by ~0.8 s (a spring
+   * still: a wheel turned at 6 notches a second keeps its speed within about ±10 %).
    */
-  smoothTime: 0.32,
+  smoothTime: 0.24,
   /**
    * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
-   * Top speed maxLead / smoothTime ≈ 2.2 screens a second, so a steady wheel never saturates it.
+   * Top speed maxLead / smoothTime ≈ 2.9 screens a second, so a steady wheel never saturates it.
    */
   maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
@@ -44,7 +47,32 @@ export const PACING = {
    * With the lead it can still drain, a fling ends after about one chapter (1.5–2 screens).
    */
   burstBudget: 1.3,
+  /**
+   * A fling: more than this much wheel travel (vh) asked for within `flingWindowMs`. A mouse wheel
+   * turned steadily asks ~0.2 vh in that time (8 notches a second); a trackpad flick or a spun
+   * wheel several times that. Only flings are stopped on a card (see `detent`).
+   */
+  flingVh: 0.6,
+  flingWindowMs: 250,
 } as const;
+
+/** Recent wheel travel, for telling a fling from a turning wheel. Mutable, per hook. */
+export interface Recent {
+  times: number[];
+  px: number[];
+}
+export const createRecent = (): Recent => ({ times: [], px: [] });
+
+/** Notes one wheel event's travel (px); says whether the input is now a fling. */
+export function noteWheel(r: Recent, now: number, px: number, viewportH: number): boolean {
+  r.times.push(now);
+  r.px.push(Math.abs(px));
+  while (r.times.length && now - (r.times[0] ?? now) > PACING.flingWindowMs) {
+    r.times.shift();
+    r.px.shift();
+  }
+  return r.px.reduce((a, b) => a + b, 0) > PACING.flingVh * viewportH;
+}
 
 /** Per-stream fling budget (mutable, owned by the wheel hook). */
 export interface Burst {
@@ -120,10 +148,17 @@ export function glide(g: Glide, target: number, dt: number): void {
 }
 
 /**
- * Card stops (Raju, 2026-12-08: "the scroll skips the card before it appears"). The momentum of the
- * gesture that brings the page onto a card's rest point stops there; it may carry on only if the
+ * Card stops (Raju, 2026-12-08: "the scroll skips the card before it appears"). The momentum of a
+ * fling that brings the page onto a card's rest point stops there; it may carry on only if the
  * wheel keeps turning for `continuousMs` after the page has arrived. Any new gesture moves on at
  * once, in either direction, even while the page is still gliding in.
+ *
+ * 2026-12-18 (Raju: "getting stuck", "one scroll moves several times"; measured with a real wheel):
+ * the stop applied to a steadily turning wheel too, so the page braked onto every card (notches of
+ * 30, 14, 9, 4, 1 px, then a 170–270 ms halt while the wheel turned), and leaving a card one notch
+ * glided the page on by itself, 229–498 px instead of 100. Now only flings are stopped (the hook
+ * decides, `noteWheel`), and leaving a card is an ordinary notch: one notch is one notch everywhere.
+ * Cards leave within ~1.5 notches instead (their bands are capped in screens, overlays.tsx).
  *
  * 2026-12-11 (scroll sync fix, Raju: "takes too many scrolls, then moves on its own after a few
  * seconds, forwards or backwards"): input is never queued and never waits for the card's entrance.
@@ -131,24 +166,9 @@ export function glide(g: Glide, target: number, dt: number): void {
  * and swallowed every gesture made during the glide onto a card. Now the page answers each wheel
  * event in the same frame, and only ever moves where the wheel last asked.
  *
- * Leaving a card for one less than `glide` screens away, one gesture glides all the way to it.
- * Leaving any card, one gesture carries the page at least to where that card has gone (`leave`,
- * the edge of its readable band), never past the next card. Keyboard, scrollbar, touch and jumps
- * are native and unaffected. Distances are px.
+ * Keyboard, scrollbar, touch and jumps are native and unaffected. Distances are px.
  */
-export const DETENT = { tolerance: 3, continuousMs: 450, glide: 0.65 } as const;
-
-/**
- * Where the card at a rest point has gone, scrolling away from it in direction `dir` (page px);
- * the rest itself when there is no card to leave behind.
- */
-export type CardExit = (rest: number, dir: 1 | -1) => number;
-
-/** The target `to` pushed at least past the card at `held` (toward `to`). */
-function pastCard(held: number, to: number, leave?: CardExit): number {
-  if (!leave || to === held) return to;
-  return to > held ? Math.max(to, leave(held, 1)) : Math.min(to, leave(held, -1));
-}
+export const DETENT = { tolerance: 3, continuousMs: 450 } as const;
 
 export interface Detent {
   /** The rest point the wheel's target was stopped on, if any. */
@@ -194,11 +214,8 @@ export function noteArrival(d: Detent, y: number, now: number): void {
   else if (d.arrived !== null) d.at = null; // the page left by other means (keyboard, jump)
 }
 
-/**
- * The target `to`, limited so that it does not cross the next rest point beyond `base`. Leaving a
- * card (`glide` > 0, px), a next card that close is reached in one go.
- */
-function toNextStop(rests: readonly number[], base: number, to: number, glide = 0): number {
+/** The target `to`, limited so that it does not cross the next rest point beyond `base`. */
+function toNextStop(rests: readonly number[], base: number, to: number): number {
   const dir = Math.sign(to - base);
   if (dir === 0) return to;
   const next =
@@ -206,7 +223,6 @@ function toNextStop(rests: readonly number[], base: number, to: number, glide = 
       ? rests.find((r) => r > base + DETENT.tolerance)
       : [...rests].reverse().find((r) => r < base - DETENT.tolerance);
   if (next === undefined) return to;
-  if (Math.abs(next - base) <= glide) return next;
   return dir > 0 ? Math.min(to, next) : Math.max(to, next);
 }
 
@@ -221,8 +237,6 @@ export function detent(
   target: number,
   now: number,
   stream: number,
-  viewportH = 0,
-  leave?: CardExit,
 ): number {
   if (target === from) return target;
   const held = restNear(rests, from);
@@ -234,8 +248,7 @@ export function detent(
       (d.arrived === null || now - d.arrived < DETENT.continuousMs);
     if (momentum) return held;
     d.at = null;
-    const on = toNextStop(rests, held, pastCard(held, target, leave), DETENT.glide * viewportH);
-    return stopOn(d, rests, on, stream);
+    return stopOn(d, rests, toNextStop(rests, held, target), stream);
   }
   return stopOn(d, rests, toNextStop(rests, from, target), stream);
 }

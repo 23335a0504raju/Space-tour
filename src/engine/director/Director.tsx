@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { chapters } from '../../chapters/registry.ts';
@@ -6,7 +6,9 @@ import { implementations } from '../../chapters/implementations.ts';
 import type { JourneyFrame } from '../../chapters/contract.ts';
 import { createShotState, fovForAspect } from '../camera/shots.ts';
 import { getEnvironment } from '../environment.ts';
-import { dwell, resolve } from '../scroll/resolver.ts';
+import { resolve } from '../scroll/resolver.ts';
+import { storyTime } from '../scroll/pace.ts';
+import type { PaceInput } from '../scroll/pace.ts';
 import type { Track } from '../scroll/resolver.ts';
 import type { ScrollMasterState } from '../scroll/useScrollMaster.ts';
 import { useJourneyStore } from '../store.ts';
@@ -67,6 +69,44 @@ export function Director({ master, frame, links }: Props) {
   }, []);
   // size the lens shift was last applied for (so it is only rewritten when something changes)
   const lens = useMemo(() => ({ w: 0, h: 0, shift: 0 }), []);
+  // even-pace inputs per chapter (the warp is measured on the landscape shot, so scroll maps the
+  // same on every aspect)
+  const paces = useMemo(() => {
+    const m = new Map<string, PaceInput>();
+    for (const meta of chapters) {
+      const impl = implementations[meta.id];
+      if (!impl) continue;
+      m.set(meta.id, {
+        id: meta.id,
+        screens: meta.screens,
+        restPoints: meta.restPoints,
+        dwell: meta.dwell,
+        shot: (t, out) => impl.shot(t, out, 'landscape'),
+      });
+    }
+    return m;
+  }, []);
+  // build every chapter's warp in idle time (~7 ms each), so entering a chapter never pays for it
+  useEffect(() => {
+    const list = [...paces.values()];
+    let handle = 0;
+    const idle =
+      typeof requestIdleCallback === 'function'
+        ? (f: () => void) => requestIdleCallback(f, { timeout: 2000 })
+        : (f: () => void) => window.setTimeout(f, 50);
+    const cancel =
+      typeof cancelIdleCallback === 'function'
+        ? (h: number) => cancelIdleCallback(h)
+        : (h: number) => window.clearTimeout(h);
+    const next = () => {
+      const p = list.shift();
+      if (!p) return;
+      storyTime(p, 0);
+      handle = idle(next);
+    };
+    handle = idle(next);
+    return () => cancel(handle);
+  }, [paces]);
 
   useFrame(({ camera, scene, size, gl }, delta) => {
     const progress = master.progress;
@@ -79,7 +119,8 @@ export function Director({ master, frame, links }: Props) {
     frame.index = r.index;
     frame.id = r.id;
     frame.localT = r.localT;
-    frame.t = dwell(r.localT, meta.restPoints, meta.dwell);
+    const pace = paces.get(r.id);
+    frame.t = pace ? storyTime(pace, r.localT) : r.localT;
     frame.style = impl.style ? impl.style(frame.t) : meta.artStyle === 'anime' ? 2 : 0;
     frame.backdrop = impl.backdrop?.(frame.t) ?? 0;
     frame.colourInk = impl.colourInk?.(frame.t) ?? frame.backdrop;

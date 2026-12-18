@@ -50,9 +50,36 @@ describe('sampleKeys', () => {
     expect(Math.abs(left - right)).toBeLessThan(0.01 * Math.abs(left));
   });
 
-  it('eases into and out of the chapter (zero velocity at the first and last key)', () => {
-    expect(Math.abs(speed(flowing, 0.0001, 1e-5))).toBeLessThan(0.1);
-    expect(Math.abs(speed(flowing, 0.9999, 1e-5))).toBeLessThan(0.1);
+  it('carries its motion through the first and last key (no stop at every chapter join)', () => {
+    // 2026-12-18: it eased to zero there, so the camera braked to a stop at each join
+    expect(speed(flowing, 0.0001, 1e-5)).toBeGreaterThan(5);
+    expect(speed(flowing, 0.9999, 1e-5)).toBeGreaterThan(5);
+  });
+
+  it('turns the look evenly between keys, never in a sliver (the look is a direction)', () => {
+    // the camera flies past the point between two keys looking different ways: with the target
+    // point interpolated, that point passed beside the camera and the view whipped round
+    const past: ShotKey[] = [
+      { t: 0, position: [0, 0, 20], target: [0, 50, -50], fov: 50 },
+      { t: 1, position: [0, 0, -20], target: [0, -50, 50], fov: 50 },
+    ];
+    const s = createShotState();
+    const dir = (t: number) => {
+      sampleKeys(past, t, s);
+      return s.target.clone().sub(s.position).normalize();
+    };
+    let peak = 0;
+    let total = 0;
+    for (let i = 1; i <= 100; i += 1) {
+      const a = dir((i - 1) / 100).angleTo(dir(i / 100));
+      peak = Math.max(peak, a);
+      total += a;
+    }
+    // even: no 1 % of the way turns more than ~2.5× its share
+    expect(peak).toBeLessThan((2.5 * total) / 100);
+    // and the keys themselves are exact
+    sampleKeys(past, 1, s);
+    expect(s.target.toArray().map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0, -50, 50]);
   });
 
   it('never overshoots its keys (monotone), so a camera cannot swing through a wall', () => {
