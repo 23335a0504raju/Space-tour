@@ -13,6 +13,7 @@ import { DeepSky } from '../space/DeepSky.tsx';
 import { Fall } from './Fall.tsx';
 import { Gargantua } from './Gargantua.tsx';
 import { GalaxySky } from './GalaxySky.tsx';
+import { Horizon } from './Horizon.tsx';
 import { SolarSystem } from './SolarSystem.tsx';
 import {
   TUNNEL,
@@ -42,6 +43,10 @@ import {
   holeDetailAt,
   holePosAt,
   shipY,
+  HORIZON_OUT,
+  SCREENS,
+  horizonLightAt,
+  horizonShip,
 } from './crossing.ts';
 
 /**
@@ -90,7 +95,7 @@ function EdgeDust({ id, frame }: ChapterSceneProps) {
 const span = (t: number, a: number, b: number) => smooth((t - a) / (b - a));
 /** The fall (Fall.tsx) from the black of the horizon to the mouth. */
 const fallShown = (t: number) => t >= T_IN && t <= T_MOUTH;
-const fallReveal = (t: number) => span(t, T_IN, T_IN + 0.036) * spaceSkyAt(t);
+const fallReveal = (t: number) => span(t, T_IN, T_IN + 0.13 / SCREENS) * spaceSkyAt(t);
 const SHIP_TURN = new THREE.Euler(0, -Math.PI / 2, 0);
 
 function CrossingScene({ id, frame }: ChapterSceneProps) {
@@ -113,7 +118,7 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
     // story: ship position (in the dive it leads the camera round), lights follow the ship
     const s = ship.current;
     if (s) {
-      if (!diveShip(t, s.position, s.quaternion)) {
+      if (!diveShip(t, s.position, s.quaternion) && !horizonShip(t, s.position, s.quaternion)) {
         s.position.set(0, shipY(t), shipZ(t));
         s.rotation.copy(SHIP_TURN);
       }
@@ -127,6 +132,8 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
       (SUN_DIR[1] ?? 0) + y,
       (SUN_DIR[2] ?? 0) + z,
     );
+    // inside the horizon the circle's light also catches the ship from behind
+    const rim = horizonLightAt(t);
     if (glow.current) {
       glow.current.position.set(
         x + GALAXY_DIR.x * 100,
@@ -136,8 +143,18 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
       glow.current.intensity = 1.1 * galaxyAt(t);
     }
     if (disc.current) {
-      disc.current.position.set(x, y - 12, z - 100);
-      disc.current.intensity = 2.4 * discLightAt(t);
+      if (rim > 0) {
+        // the circle's light from behind the ship
+        disc.current.position.set(
+          x + HORIZON_OUT.x * 100,
+          y + HORIZON_OUT.y * 100,
+          z + HORIZON_OUT.z * 100,
+        );
+        disc.current.intensity = 3.2 * rim;
+      } else {
+        disc.current.position.set(x, y - 12, z - 100);
+        disc.current.intensity = 2.4 * discLightAt(t);
+      }
     }
     sunTarget.position.set(x, y, z);
     // the far side stays hidden until the camera nears the mouth (pure function of t)
@@ -159,6 +176,8 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
         openAt={gateOpen}
         fadeAt={holeFadeAt}
       />
+      {/* inside the horizon: the universe behind squeezed into a shrinking circle (2026-12-18) */}
+      <Horizon id={id} frame={frame} />
       {/* and on the other side, the galaxy seen whole (REALISM_PLAN step 7) */}
       <GalaxySky id={id} frame={frame} fadeAt={galaxyAt} />
       {/* the Sun and the eight planets behind us: the look back (solarSystem.ts) */}

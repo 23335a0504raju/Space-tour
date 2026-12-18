@@ -13,6 +13,9 @@ import { LOOK_BACK } from './solarSystem.ts';
  *   T_SPECK … T_IN   the camera follows it down to the disc, skims low over it (Raju's Interstellar
  *                    still, 2026-12-09: the shadow's edge upper left, the disc's light filling the
  *                    frame, the ship a speck ahead), then turns to the hole and falls in (all black)
+ *   T_HORIZON … T_IN inside the horizon (2026-12-18): the camera looks up and back at the universe
+ *                    it left, squeezed into one shrinking bright circle, the ship a silhouette
+ *                    against it, the disc's gas spiralling past; then it turns forward to the fall
  * REALISM_PLAN step 7:
  *   T_IN … T_MOUTH   the fall: streaks, the light at the end, out through the mouth (tunnel time u)
  *   T_MOUTH … T_GAL  the camera looks up as the ship climbs: the galaxy whole, across the sky
@@ -43,18 +46,24 @@ const span = (t: number, a: number, b: number) => ease(clamp01((t - a) / (b - a)
  * SC10 in screens: the black hole's part (2.2 in step 6), the galaxy (+1, step 7) and the skim over
  * the disc (+0.4, inside the dive). Times are written in the units they were tuned in.
  */
-export const SCREENS = 3.6;
+export const SCREENS = 4.3;
 const SKIM_SCREENS = 0.4;
+/** Inside the horizon, between the crossing and the fall (2026-12-18). */
+export const HORIZON_SCREENS = 0.7;
 /** A step-6 time (fraction of its 2.2 screens), up to the dive. */
 const hb = (x: number) => (x * 2.2) / SCREENS;
 /** A step-7 time (fraction of the 3.2-screen chapter before the skim), from the fall on. */
-const st = (x: number) => (x * 3.2 + SKIM_SCREENS) / SCREENS;
+const st = (x: number) => (x * 3.2 + SKIM_SCREENS + HORIZON_SCREENS) / SCREENS;
 export const T_LOOK = hb(0.13);
 export const T_HOLD = hb(0.34);
 export const T_SPECK = hb(0.56);
 /** x screens into the dive. */
 const dv = (x: number) => T_SPECK + x / SCREENS;
 export const T_IN = st(0.7 * (2.2 / 3.2));
+/** The beat inside the horizon starts where the fall used to (the picture is black there). */
+export const T_HORIZON = T_IN - HORIZON_SCREENS / SCREENS;
+/** x screens after the fall begins (offsets tuned when the chapter was 3.6 screens). */
+const fl = (x: number) => T_IN + x / SCREENS;
 export const T_MOUTH = st(0.56);
 export const T_GAL = st(0.66);
 export const T_TURN = st(0.8);
@@ -196,7 +205,7 @@ export const holeDetailAt = (t: number) =>
 /** The disc is already blazing when the story begins; it brightens a little on approach. */
 export const gateOpen = (t: number) => 0.9 + 0.1 * span(t, 0, 0.3);
 /** The hole pass is drawn until the camera is inside (the fall takes over, all black between). */
-export const holeFadeAt = (t: number) => (t < T_IN ? 1 : 0);
+export const holeFadeAt = (t: number) => (t < T_HORIZON ? 1 : 0);
 
 /** Warm light from the disc on the ship while it heads in (none in the look back). */
 export const discLightAt = (t: number) =>
@@ -208,12 +217,12 @@ export const discLightAt = (t: number) =>
  * back to the hole and return, fainter, in the fall: out here the sky is intergalactic.
  */
 export const starPointsAt = (t: number) =>
-  Math.min(1 - span(t, hb(0.15), hb(0.24)) + 0.6 * span(t, T_IN, T_IN + 0.018), spaceSkyAt(t));
+  Math.min(1 - span(t, hb(0.15), hb(0.24)) + 0.6 * span(t, T_IN, fl(0.065)), spaceSkyAt(t));
 /**
  * The Milky Way photograph is the sky from inside the galaxy: once through the hole the ship is
  * outside it, looking at it whole, so the photograph is gone (it goes while the screen is black).
  */
-export const deepSkyAt = (t: number) => (t < T_IN ? 1 : 0);
+export const deepSkyAt = (t: number) => (t < T_HORIZON ? 1 : 0);
 
 // ── the ship ──────────────────────────────────────────────────────────────────────────────────
 /** How far the ship falls ahead of the camera's hold (world units, 0 before T_HOLD). */
@@ -252,7 +261,7 @@ const Y_TAIL: ReadonlyArray<readonly [number, number]> = [
 export function shipZ(t: number): number {
   const c = clamp01(t);
   if (c <= T_LOOK) return shipZU(tunnelU(c));
-  if (c >= T_IN) return monotone(Z_TAIL, c) - CATCH * (1 - span(c, T_IN, T_IN + 0.053));
+  if (c >= T_IN) return monotone(Z_TAIL, c) - CATCH * (1 - span(c, T_IN, fl(0.19)));
   const base = shipZU(U_LOOK) - CRUISE * (Math.min(c, T_SPECK) - T_LOOK);
   const s = clamp01((c - T_HOLD) / (T_SPECK - T_HOLD));
   return base - FALL_AHEAD * Math.pow(s, 2.4);
@@ -263,7 +272,7 @@ export const shipY = (t: number) => (t <= T_MOUTH ? 0 : monotone(Y_TAIL, t));
  * its spark goes out against the shadow (it is in the hole first) and it is drawn again in the fall.
  */
 export const SHIP_GONE = dv(0.645);
-export const shipShownAt = (t: number) => t <= SHIP_GONE || t >= T_IN;
+export const shipShownAt = (t: number) => t <= SHIP_GONE || t >= T_IN || horizonShipShown(t);
 /** Engine level: the burn goes up as it falls in, so the speck stays a spark. */
 export const engineAt = (t: number) =>
   0.5 +
@@ -360,19 +369,111 @@ const holeKeys: ShotKey[] = [
   // in the dive only the position and the field count: the look is diveLook's
   { t: T_SKIM, position: [0.5, 3.2, HOLD_Z - 15], target: [0, 0, HOLD_Z - 600], fov: 52 },
   { t: T_SKIM_END, position: [0, 3, HOLD_Z - 22], target: [0, 0, HOLD_Z - 600], fov: 52 },
-  pose(U_IN),
+  // in the black, at the place the fall starts from (the look is still the dive's)
+  { ...pose(U_IN), t: T_HORIZON, fov: 54 },
 ];
-const keyDir = new THREE.Vector3();
 const lookDir = new THREE.Vector3();
-/** The camera's look in the dive; at the end, in the black, it turns back to the fall's line. */
+/** The camera's look in the dive: straight at the hole as it falls in (the horizon beat turns it). */
 function holeShot(t: number, out: ShotState): void {
   sampleKeys(holeKeys, t, out);
   if (t <= T_SPECK) return;
-  keyDir.copy(out.target).sub(out.position).normalize();
-  diveLook(t, lookDir)
-    .lerp(keyDir, span(t, dv(0.672), dv(0.7)))
-    .normalize();
+  diveLook(t, lookDir);
   out.target.copy(out.position).addScaledVector(lookDir, 600);
+}
+
+// ── inside the horizon ────────────────────────────────────────────────────────────────────────
+/** Local time of the beat inside the horizon (0 at the crossing's black, 1 where the fall starts). */
+export const horizonH = (t: number) => clamp01((t - T_HORIZON) / (T_IN - T_HORIZON));
+/** Back out the way the ship came: the camera's place in the hole's frame as it crossed (world). */
+export const HORIZON_OUT = holePosAt(T_HORIZON, new THREE.Vector3()).normalize();
+/** Across and up, round that direction (HORIZON_OUT's frame; the up is the disc's axis). */
+export const HORIZON_SIDE = new THREE.Vector3().crossVectors(HOLE_N, HORIZON_OUT).normalize();
+const HORIZON_UP = new THREE.Vector3().crossVectors(HORIZON_OUT, HORIZON_SIDE).normalize();
+const FALL_POSE = pose(U_IN);
+const H_POS = new THREE.Vector3(...FALL_POSE.position);
+/** The look back: 10° under the circle's centre, so it sits high in the frame over the ship. */
+const H_BACK = HORIZON_OUT.clone()
+  .multiplyScalar(Math.cos(deg(10)))
+  .addScaledVector(HORIZON_UP, -Math.sin(deg(10)));
+/** ...and its slow drift while the circle shrinks. */
+const H_BACK2 = H_BACK.clone().addScaledVector(HORIZON_SIDE, 0.06).normalize();
+/** On the way round: up and across (never straight up, where the camera's roll is undefined). */
+const H_TURN = HORIZON_OUT.clone()
+  .multiplyScalar(-0.2)
+  .addScaledVector(HORIZON_UP, 0.75)
+  .addScaledVector(HORIZON_SIDE, 0.6)
+  .normalize();
+const hT = (h: number) => T_HORIZON + h * (T_IN - T_HORIZON);
+const hKey = (h: number, dir: THREE.Vector3, fov: number): ShotKey => ({
+  t: hT(h),
+  position: FALL_POSE.position,
+  target: [H_POS.x + dir.x * 400, H_POS.y + dir.y * 400, H_POS.z + dir.z * 400],
+  fov,
+});
+/** The camera holds its place; only its look turns: ahead, up and round, back, then to the fall. */
+const horizonKeys: ShotKey[] = [
+  hKey(0, HORIZON_OUT.clone().negate(), 54),
+  hKey(0.28, H_TURN, 56),
+  hKey(0.44, H_BACK, 50),
+  hKey(0.74, H_BACK2, 48),
+  FALL_POSE,
+];
+
+/** The circle's angular radius (radians): half the sky at the crossing, a bright point at the end. */
+const RADIUS_ANCHORS: ReadonlyArray<readonly [number, number]> = (
+  [
+    [0, 1.7],
+    [0.3, 1.0],
+    [0.55, 0.42],
+    [0.8, 0.15],
+    [1, 0.06],
+  ] as const
+).map(([h, r]) => [h, Math.log(r)] as const);
+export const horizonRadiusAt = (t: number) => Math.exp(monotone(RADIUS_ANCHORS, horizonH(t)));
+/** Its light concentrates as it shrinks. */
+export const horizonBoostAt = (t: number) => 1 + 3 * Math.pow(1 - horizonRadiusAt(t) / 1.7, 1.6);
+/** The disc's gas streaming past: in from the black, out as the camera turns to the fall. */
+export const horizonGasAt = (t: number) => {
+  const h = horizonH(t);
+  return span(h, 0.02, 0.16) * (1 - span(h, 0.86, 0.98));
+};
+/** The pass: drawn through the beat, gone to black just before the fall (which reveals from black). */
+export const horizonShownAt = (t: number) => t >= T_HORIZON && t < T_IN;
+export const horizonRevealAt = (t: number) => 1 - span(horizonH(t), 0.92, 1);
+/** The streamers' story turn (the clock only adds their flow). */
+export const horizonSpinAt = (t: number) => horizonH(t) * 1.2;
+/** Light from the circle on the ship's back while it is in front of it. */
+export const horizonLightAt = (t: number) => {
+  const h = horizonH(t);
+  return t >= T_HORIZON && t < T_IN ? span(h, 0.24, 0.42) * (1 - span(h, 0.8, 0.9)) : 0;
+};
+/** The ship is drawn in front of the circle only while the camera faces it (out of shot either side). */
+export const H_SHIP_IN = 0.34;
+export const H_SHIP_OUT = 0.96;
+const horizonShipShown = (t: number) => {
+  const h = horizonH(t);
+  return t >= T_HORIZON && t < T_IN && h >= H_SHIP_IN && h <= H_SHIP_OUT;
+};
+const H_NOSE = HORIZON_OUT.clone().negate().addScaledVector(HORIZON_SIDE, 0.9).normalize();
+const H_SHIP_Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), H_NOSE);
+/**
+ * The ship in the horizon beat: on the look back, between the camera and the circle, drifting
+ * closer as it falls (it is the camera that fell in first, and looks up at it). Returns false
+ * outside the beat.
+ */
+export function horizonShip(t: number, pos: THREE.Vector3, quat: THREE.Quaternion): boolean {
+  if (t < T_HORIZON || t >= T_IN) return false;
+  const h = horizonH(t);
+  const k = span(h, 0.34, 0.86);
+  const dist = 130 - 30 * k;
+  // under the circle's centre and drifting down across its ring as it shrinks
+  pos
+    .copy(H_POS)
+    .addScaledVector(H_BACK, dist)
+    .addScaledVector(HORIZON_SIDE, 10 - 14 * k)
+    .addScaledVector(HORIZON_UP, -dist * (0.06 + 0.06 * k));
+  quat.copy(H_SHIP_Q).multiply(SHIP_BASE);
+  return true;
 }
 
 /** A camera offset from the ship and the point it looks at, relative to the ship. */
@@ -414,6 +515,7 @@ const tailKeys: ShotKey[] = [
 
 export function crossingShot(t: number, out: ShotState): void {
   if (t <= T_LOOK || (t >= T_IN && t <= T_MOUTH)) tunnelShot(tunnelU(t), out);
+  else if (t >= T_HORIZON && t < T_IN) sampleKeys(horizonKeys, t, out);
   else if (t < T_IN) holeShot(t, out);
   else {
     sampleKeys(tailKeys, t, out);
@@ -434,10 +536,11 @@ const SHIP_BASE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1
 /**
  * The ship in the dive leads the camera: where it was as the camera lost it (a speck straight
  * ahead) turned with the camera's look, so it stays a speck in the middle of the frame, nose away.
- * Returns false outside the dive (the ship is then at (0, shipY, shipZ), unturned).
+ * Returns false outside the dive (the ship is then at (0, shipY, shipZ), unturned, or, inside the
+ * horizon, where horizonShip puts it).
  */
 export function diveShip(t: number, pos: THREE.Vector3, quat: THREE.Quaternion): boolean {
-  if (t <= T_SPECK || t >= T_IN) return false;
+  if (t <= T_SPECK || t >= T_HORIZON) return false;
   crossingShot(T_SPECK, shotA);
   pos.set(0, 0, shipZ(T_SPECK)).sub(shotA.position);
   crossingShot(t, shotB);

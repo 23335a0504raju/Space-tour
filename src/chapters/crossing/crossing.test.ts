@@ -39,7 +39,18 @@ import {
   starPointsAt,
   styleAt,
   tunnelU,
+  T_HORIZON,
+  HORIZON_OUT,
+  H_SHIP_IN,
+  H_SHIP_OUT,
+  horizonH,
+  horizonRadiusAt,
+  horizonRevealAt,
+  horizonShip,
+  horizonShownAt,
+  deepSkyAt,
 } from './crossing.ts';
+import { chapters } from '../registry.ts';
 
 describe('SC10 crossing', () => {
   it('runs its phases in order, the tunnel time monotone, the ship ending where SC11a starts', () => {
@@ -115,7 +126,7 @@ describe('SC10 crossing', () => {
     expect(beyondShownAt(T_GAL - 0.021)).toBe(false);
   });
 
-  it('the hole closes in monotonically and is all black by the time the fall takes over', () => {
+  it('the hole closes in monotonically and is all black by the time the horizon beat takes over', () => {
     let prev = Infinity;
     for (let t = 0; t < T_IN; t += 0.002) {
       const d = holeDistAt(t);
@@ -123,9 +134,10 @@ describe('SC10 crossing', () => {
       prev = d;
     }
     // the camera reaches the horizon (every ray falls in) before the pass hands over
-    expect(holeDistAt(T_IN - 0.005)).toBeLessThanOrEqual(1.0001);
-    expect(holeFadeAt(T_IN - 0.001)).toBe(1);
-    expect(holeFadeAt(T_IN)).toBe(0);
+    expect(holeDistAt(T_HORIZON - 0.005)).toBeLessThanOrEqual(1.0001);
+    expect(holeFadeAt(T_HORIZON - 0.001)).toBe(1);
+    expect(holeFadeAt(T_HORIZON)).toBe(0);
+    expect(deepSkyAt(T_HORIZON)).toBe(0);
     // screen-filling for the ship's fall: the disc (15 Rs) spans most of a 40° view at ~20 Rs
     expect(holeDistAt(T_HOLD)).toBeGreaterThan(15);
     expect(holeDistAt(T_HOLD)).toBeLessThan(24);
@@ -248,6 +260,62 @@ describe('SC10 crossing', () => {
       if (Math.abs(s - 1) < 0.02) sawLine = true;
     }
     expect(sawLine).toBe(true);
+  });
+
+  it('inside the horizon: black at both ends, the circle shrinking, the camera continuous', () => {
+    expect(chapters.find((c) => c.id === 'sc10-crossing')?.screens).toBe(SCREENS);
+    expect(T_SPECK < T_HORIZON && T_HORIZON < T_IN).toBe(true);
+    expect(horizonShownAt(T_HORIZON - 1e-4)).toBe(false);
+    expect(horizonShownAt(T_HORIZON)).toBe(true);
+    expect(horizonShownAt(T_IN)).toBe(false);
+    // it opens from the crossing's black (the camera faces the singularity: nothing lit) and goes
+    // back to black before the fall reveals its own light
+    expect(horizonRevealAt(T_IN - 1e-6)).toBeLessThan(0.001);
+    let prev = Infinity;
+    for (let t = T_HORIZON; t < T_IN; t += 0.001) {
+      const r = horizonRadiusAt(t);
+      expect(r).toBeLessThanOrEqual(prev + 1e-9);
+      prev = r;
+    }
+    // the camera does not jump into or out of the beat
+    const a = createShotState();
+    const b = createShotState();
+    for (const edge of [T_HORIZON, T_IN]) {
+      crossingShot(edge - 1e-6, a);
+      crossingShot(edge + 1e-6, b);
+      expect(a.position.distanceTo(b.position)).toBeLessThan(0.05);
+      const da = a.target.clone().sub(a.position).normalize();
+      const db = b.target.clone().sub(b.position).normalize();
+      expect(da.dot(db)).toBeGreaterThan(0.9999);
+      expect(Math.abs(a.fov - b.fov)).toBeLessThan(0.1);
+    }
+    // at the crossing it looks straight at the singularity, away from the circle
+    crossingShot(T_HORIZON, a);
+    expect(a.target.clone().sub(a.position).normalize().dot(HORIZON_OUT)).toBeLessThan(-0.999);
+  });
+
+  it('inside the horizon the ship appears and goes only out of shot, and is in shot in the hold', () => {
+    const s = createShotState();
+    const pos = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const offAxis = (t: number) => {
+      crossingShot(t, s);
+      horizonShip(t, pos, q);
+      const look = s.target.clone().sub(s.position).normalize();
+      return (Math.acos(look.dot(pos.clone().sub(s.position).normalize())) * 180) / Math.PI;
+    };
+    const tOf = (h: number) => T_HORIZON + h * (T_IN - T_HORIZON);
+    // a 16:10 frame's half diagonal is under 46° at these fields of view
+    expect(offAxis(tOf(H_SHIP_IN))).toBeGreaterThan(55);
+    expect(offAxis(tOf(H_SHIP_OUT))).toBeGreaterThan(55);
+    expect(shipShownAt(tOf(H_SHIP_IN) - 1e-4)).toBe(false);
+    expect(shipShownAt(tOf(0.6))).toBe(true);
+    expect(shipShownAt(tOf(H_SHIP_OUT) + 1e-4)).toBe(false);
+    // low in the frame (under the circle, crossing its ring), well inside a 48° view
+    expect(offAxis(tOf(0.6))).toBeLessThan(18);
+    // and it is the horizon's ship, not the dive's speck on the look axis
+    expect(diveShip(tOf(0.6), pos, q)).toBe(false);
+    expect(horizonH(tOf(0.6))).toBeCloseTo(0.6, 6);
   });
 
   it('is path independent (reverse scrolling is exact)', () => {

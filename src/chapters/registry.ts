@@ -118,7 +118,9 @@ export const chapters: readonly ChapterMeta[] = [
     act: 'beyond',
     artStyle: 'realistic',
     // the black hole (REALISM_PLAN step 6) and the galaxy seen whole beyond it (step 7)
-    screens: 3.6, // was 1.3, then 2.2, then 3.2; +0.4 for the skim over the disc (2026-12-09)
+    // was 1.3, then 2.2, then 3.2; +0.4 for the skim over the disc (2026-12-09); +0.7 inside the
+    // horizon (2026-12-18). Must equal crossing.ts SCREENS (crossing.test.ts)
+    screens: 4.3,
     restPoints: [],
   },
   {
