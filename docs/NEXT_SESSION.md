@@ -230,6 +230,28 @@
   the opening's warm-up. Clean Balanced run: 0.1 s in hitches, Low 0.2 s; other runs 0.7-1.1 s of scattered
   100-150 ms GPU-side hitches, none over 250 ms.
 
+## Done (2026-12-18, scroll sync; not committed yet)
+Raju: "one scroll moves several times", "it gets stuck between layers". Measured with a real wheel
+(Playwright, steady 8 notches/s and isolated notches) before changing anything:
+- Card stops braked every notch near a card (34% of notches moved under 30 px, 33 page stalls of
+  150-270 ms) and auto-glided 230-500 px off it. Now the stop only catches a fling (`pacing.ts`
+  `noteWheel`, > 0.6 vh in 250 ms); a steady wheel moves 100 px per notch everywhere, cards
+  included, and the auto-glide is gone. Spring 0.32 → 0.24 s (settles in 0.9 s, was 1.1-1.3 s).
+  Card bands capped at 0.16 screens (`overlays.tsx`).
+- Camera whips: `sampleKeys` interpolated the look-at point, which swung past the camera (up to
+  700°/notch). It now interpolates yaw, pitch and look distance, and keeps its speed through the
+  first and last key (chapter joins no longer brake to a stop).
+- Even pace (`src/engine/scroll/pace.ts`): each chapter's scroll is warped so fast camera turns get
+  more scroll (cards and chapter ends stay exactly where they were; calm stretches at most 1.3×
+  faster). Warps are built in idle time (2-11 ms each).
+- SC07's look back over the stern (t 0.03) removed: with the first craft stop it made two half
+  turns in a third of a screen.
+- After: 0 stalls, p50 96 px/notch, 1 frame over 25 ms (was 10, worst 117 ms); measure-freezes
+  Balanced has no hitch over 50 ms. Low: one 50-84 ms frame in SC04 at t 0.48, no shader or upload
+  behind it (not the warp; unexplained).
+- Left for Raju: SC05's two authored hard cuts (t 0.6, 0.8) still jump in one notch; removing them
+  means redesigning the launch shots.
+
 ## Remaining tasks, in order
 1. Review the line art (ink from depth) in SC10-SC12 with Raju (frames shown 2026-12-08; he asked only for the
    corner fold and the black blob, both fixed).
@@ -247,3 +269,12 @@
   emblem/initials question U13 is closed (no emblem).
 - Credits still missing: HelVela II (A024) page and author, launch pad (A037), EVA suit (A039).
 - Mobile layouts.
+- **In-world text (information in the 3D scenes instead of cards) and the end-to-start story loop**
+  (`docs/IN_WORLD_TEXT_PLAN.md`). Tried for SC02 on 2026-12-12 and reverted on Raju's word ("leave
+  it, add it to later; if we find a better way we can work on that"). What was tried: (1) a copy
+  of the reference (words floating at depths, bio on the floor): rejected as "exact copy"; the
+  reference is for the idea, not its layout. (2) The bio as orbit bands of light round the
+  hologram Earth, readable from the first frame, plus the tagline stencilled on the lift doors:
+  built and checked, then parked. Technical notes for next time: troika-three-text cannot read
+  WOFF2, so it needs static WOFF 1 copies of the fonts (`@fontsource/space-grotesk`,
+  `@fontsource/inter`); a BatchedText keeps each scene's text to one draw call.
