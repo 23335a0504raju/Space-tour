@@ -36,7 +36,7 @@ export const BEACONS_STOP = Math.round((SECTION.to + 0.36 / SC07_SCREENS) * 1000
  * the move between two outposts fitted in one wheel notch and jumped). 0.28 screens wide, kept in
  * screens as the chapter's length changes.
  */
-export const SC07_DWELL = { width: 0.28 / SC07_SCREENS, flatness: 0.3 } as const;
+export const SC07_DWELL = { width: 0.28 / SC07_SCREENS, flatness: 0.5 } as const;
 
 /** Route time reached at the section's ends (the ship crawls 0.7 → 0.82 through the belt). */
 const U_IN = 0.7;

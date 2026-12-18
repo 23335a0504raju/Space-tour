@@ -211,5 +211,7 @@ function HomecomingScene({ id, frame }: ChapterSceneProps) {
 export const sc13Transmission: ChapterImpl = {
   Scene: HomecomingScene,
   shot: homecomingShot,
+  // the Moon comes round while the camera holds
+  paceFastest: 1.2,
   background: '#020308',
 };

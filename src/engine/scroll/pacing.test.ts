@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DETENT,
   createRecent,
+  createRhythm,
+  isReversal,
+  noteRhythm,
+  rhythmSmoothTime,
+  RHYTHM,
   noteWheel,
   PACING,
   createDetent,
@@ -36,6 +41,74 @@ describe('fling or turning wheel', () => {
   });
 });
 
+describe('turning back', () => {
+  it("a touchpad's empty event (deltaY 0) mid-glide is not a reversal (it stopped the page dead)", () => {
+    expect(isReversal(0, 120)).toBe(false);
+    expect(isReversal(0, -120)).toBe(false);
+  });
+  it('a real step the other way is; a step the same way, or from rest, is not', () => {
+    expect(isReversal(-30, 120)).toBe(true);
+    expect(isReversal(30, -120)).toBe(true);
+    expect(isReversal(30, 120)).toBe(false);
+    expect(isReversal(30, 0)).toBe(false);
+  });
+});
+
+describe('the wheel rhythm', () => {
+  const DT = 1 / 60;
+  /** Page speed (relative to its mean) under a wheel turned at `rate` notches a second. */
+  function cruise(rate: number): { slowest: number; fastest: number } {
+    const every = Math.round(60 / rate);
+    const g = createGlide(0);
+    const r = createRhythm();
+    let target = 0;
+    const v: number[] = [];
+    for (let f = 0; f < 900; f += 1) {
+      if (f % every === 0) {
+        noteRhythm(r, (f * 1000) / 60);
+        target = clampLead(g.pos, target + 100, VH);
+      }
+      const from = g.pos;
+      glide(g, target, DT, rhythmSmoothTime(r));
+      if (f >= 400) v.push(g.pos - from);
+    }
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    return { slowest: Math.min(...v) / mean, fastest: Math.max(...v) / mean };
+  }
+
+  it('a relaxed wheel cruises: no start-stop between notches (Raju: "like a bike")', () => {
+    // with one fixed 0.16 s spring, 2 notches a second fell to 8 % of the mean speed between notches
+    for (const rate of [2, 3, 4, 6]) {
+      const { slowest, fastest } = cruise(rate);
+      expect(slowest).toBeGreaterThan(0.7);
+      expect(fastest).toBeLessThan(1.25);
+    }
+  });
+
+  it('a trackpad stream gets the short spring, a single notch its own', () => {
+    const r = createRhythm();
+    expect(rhythmSmoothTime(r)).toBe(RHYTHM.single);
+    for (let t = 0; t < 500; t += 16) noteRhythm(r, t);
+    expect(rhythmSmoothTime(r)).toBe(RHYTHM.min);
+    noteRhythm(r, 500 + RHYTHM.resetMs + 1);
+    expect(rhythmSmoothTime(r)).toBe(RHYTHM.single);
+  });
+
+  it('every notch still arrives whole', () => {
+    const g = createGlide(0);
+    const r = createRhythm();
+    let target = 0;
+    for (let f = 0; f < 600; f += 1) {
+      if (f % 25 === 0 && f < 300) {
+        noteRhythm(r, (f * 1000) / 60);
+        target = clampLead(g.pos, target + 100, VH);
+      }
+      glide(g, target, DT, rhythmSmoothTime(r));
+    }
+    expect(g.pos).toBe(1200);
+  });
+});
+
 describe('scroll pacing', () => {
   it('passes a mouse notch whole and clamps a huge delta to one capped step', () => {
     expect(wheelStep(100, 0, VH)).toBe(100);
@@ -50,14 +123,14 @@ describe('scroll pacing', () => {
 
   const DT = 1 / 60;
 
-  it('delivers one notch in full, gently: half in about 0.22 s, 90 % within 0.5 s', () => {
+  it('delivers one notch in full, gently: half in about 0.15 s, 90 % within 0.35 s', () => {
     // 2026-12-18: was half in 0.28 s, 90 % in 0.65 s, still moving 1.1–1.3 s after the notch
     const g = createGlide(0);
     const target = clampLead(0, wheelStep(100, 0, VH), VH);
-    for (let i = 0; i < 13; i += 1) glide(g, target, DT);
+    for (let i = 0; i < 9; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(42);
     expect(g.pos).toBeLessThan(58);
-    for (let i = 13; i < 30; i += 1) glide(g, target, DT);
+    for (let i = 9; i < 21; i += 1) glide(g, target, DT);
     expect(g.pos).toBeGreaterThan(90);
     for (let i = 0; i < 120; i += 1) glide(g, target, DT);
     expect(g.pos).toBe(100);
@@ -92,8 +165,9 @@ describe('scroll pacing', () => {
       if (f >= 150) steps.push(g.pos - from);
     }
     const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
-    // within about ±10 % (the faster response of 2026-12-18 costs a little steadiness here)
-    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.22 * mean);
+    // within about ±25 %, the old exponential ease's swing at a brisker 10 a second (the quick
+    // response Raju asked for on 2026-12-18 costs some steadiness at this slow rate)
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.5 * mean);
   });
 
   it('a steadily turning wheel glides at a steady speed (no pulse per notch)', () => {
@@ -158,15 +232,17 @@ describe('scroll pacing', () => {
     return { screens: g.pos / VH, spent: burst.spent };
   }
 
-  it('a hard trackpad flick (1 s of momentum) travels about one chapter', () => {
-    const { screens } = simulate(Array.from({ length: 60 }, (_, i) => 160 * 0.95 ** i));
-    expect(screens).toBeGreaterThan(1);
-    expect(screens).toBeLessThan(2.2);
+  it('never cuts a long trackpad swipe: the page keeps moving while input keeps coming', () => {
+    // 2026-12-18 (Raju: "not allowing me to scroll, I have to wait"): a stream used to be ignored
+    // after ~1.3 screens until the visitor paused
+    const deltas = Array.from({ length: 240 }, () => 40); // 4 s of 2400 px/s
+    const { screens } = simulate(deltas);
+    expect(screens * VH).toBeCloseTo(40 * 240, 0);
   });
 
-  it('a very hard fling (2 s of momentum, 9 screens of input) still stops after about one chapter', () => {
+  it('a very hard fling is limited only by the lead, never stopped', () => {
     const { screens } = simulate(Array.from({ length: 120 }, (_, i) => 260 * 0.97 ** i));
-    expect(screens).toBeLessThan(2.2);
+    expect(screens).toBeGreaterThan(5);
   });
 
   it('never cuts a steady wheel: 60 notches at 10 per second all arrive', () => {
@@ -176,12 +252,10 @@ describe('scroll pacing', () => {
     expect(screens * VH).toBeCloseTo(6000, 0);
   });
 
-  it('a pause starts a fresh stream, so a spent fling does not block the next scroll', () => {
+  it('never refuses input, however long the stream', () => {
     const b = createBurst();
-    expect(admitWheel(b, 0, VH)).toBe(true);
-    b.spent = 10 * VH;
-    expect(admitWheel(b, 16, VH)).toBe(false);
-    expect(admitWheel(b, 16 + PACING.streamGapMs + 1, VH)).toBe(true);
+    b.spent = 100 * VH;
+    for (let t = 0; t < 3000; t += 16) expect(admitWheel(b, t, VH)).toBe(true);
   });
 
   it('settles exactly on the target and is frame-rate independent', () => {

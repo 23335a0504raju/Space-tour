@@ -77,4 +77,11 @@ export interface ChapterImpl {
     /** A number, or a function of story time t (SC05 lets its IBL go as it reaches orbit). */
     readonly intensity: number | ((t: number) => number);
   };
+  /**
+   * Even pace (engine/scroll/pace.ts): how much faster than average the story may run where the
+   * camera barely moves (default 1.5). Chapters whose story plays while the camera holds still
+   * (a sky effect, an arrival) set it lower (1 would turn the even pace off: a stretch keeps its
+   * length, so a story that may never run faster cannot run slower anywhere either).
+   */
+  readonly paceFastest?: number;
 }

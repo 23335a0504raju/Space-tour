@@ -31,22 +31,25 @@ export const PACING = {
    * and more). 2026-12-11: 0.25 → 0.32 (Raju: slow wheel turning smoother too). 2026-12-18 → 0.24
    * (Raju: "the scroll is not synced"): measured, each notch kept the page moving 1.1–1.3 s after
    * the wheel stopped; now half there in ~0.22 s, 90 % in ~0.47 s, settled by ~0.8 s (a spring
-   * still: a wheel turned at 6 notches a second keeps its speed within about ±10 %).
+   * still: a wheel turned at 6 notches a second keeps its speed within about ±10 %). Same day → 0.16
+   * (Raju: "it needs to settle and then allows me to scroll"): half there in ~0.15 s, 90 % in
+   * ~0.3 s, so the page follows the hand instead of trailing it.
    */
-  smoothTime: 0.24,
+  smoothTime: 0.16,
   /**
    * Furthest the target may run ahead of the page (vh). Input beyond it is discarded, never queued.
-   * Top speed maxLead / smoothTime ≈ 2.9 screens a second, so a steady wheel never saturates it.
+   * Top speed maxLead / smoothTime ≈ 4.4 screens a second, so a steady wheel never saturates it.
    */
   maxLead: 0.7,
   /** Wheel silence (ms) that ends a continuous input stream (a fling and its momentum). */
   streamGapMs: 150,
   /**
-   * Travel (vh) one stream may make while it outruns the page (lead saturated). Only flings
-   * saturate the lead; a steady wheel or a slow trackpad drag never does, so they are never cut.
-   * With the lead it can still drain, a fling ends after about one chapter (1.5–2 screens).
+   * Travel (vh) one stream may make while it outruns the page, before the rest of it is ignored.
+   * Unlimited since 2026-12-18 (Raju: "it is not allowing me to scroll, I have to wait, then I can
+   * move"): a long touchpad swipe or a spun wheel was cut after ~1.3 screens until the visitor
+   * paused. A fling still cannot skip a card (the card stop below).
    */
-  burstBudget: 1.3,
+  burstBudget: Number.POSITIVE_INFINITY,
   /**
    * A fling: more than this much wheel travel (vh) asked for within `flingWindowMs`. A mouse wheel
    * turned steadily asks ~0.2 vh in that time (8 notches a second); a trackpad flick or a spun
@@ -114,6 +117,87 @@ export function wheelStep(deltaY: number, deltaMode: number, viewportH: number):
 }
 
 /** The page's glide: exact position (fractional px) and speed (px/s). Mutable, per hook. */
+/**
+ * The wheel's rhythm (2026-12-18, Raju: "it moves like a bike: start, stop, start, stop"). One
+ * fixed spring cannot suit every hand: short enough to follow a quick wheel, it let the page nearly
+ * stop between the notches of a relaxed one (2-3 a second: down to 8-30 % of the mean speed, then
+ * twice it); long enough to carry a relaxed wheel, it trails a quick one. So the spring's time
+ * follows the time between notches: each glide lasts about until the next notch is due, and the
+ * page cruises at the hand's pace. A trackpad's stream (events every frame) gets the short spring.
+ */
+export const RHYTHM = {
+  /** Spring time per second of gap between notches. */
+  k: 1.1,
+  /** Shortest and longest spring (s). */
+  min: PACING.smoothTime,
+  max: 0.55,
+  /** A gap longer than this (ms) is a fresh start: the spring for a single notch. */
+  resetMs: 800,
+  /** Spring for a single notch, or the first of a run (s). */
+  single: 0.2,
+  /** How fast the measured gap follows a change of pace (share of the new gap). */
+  follow: 0.5,
+} as const;
+
+export interface Rhythm {
+  last: number;
+  /** smoothed gap between wheel events (s), or null for a single notch */
+  gap: number | null;
+}
+
+export const createRhythm = (): Rhythm => ({ last: -Infinity, gap: null });
+
+/** Notes a wheel event at `now` (ms). */
+export function noteRhythm(r: Rhythm, now: number): void {
+  const gap = (now - r.last) / 1000;
+  r.last = now;
+  if (gap * 1000 > RHYTHM.resetMs) r.gap = null;
+  else r.gap = r.gap === null ? gap : r.gap + (gap - r.gap) * RHYTHM.follow;
+}
+
+/**
+ * How the wheel feels (2026-12-18, Raju: "I get the scenes like photos: one appears, then it stops,
+ * then the next; it should flow like a video, as on the reference site"). One notch used to move a
+ * tenth of a screen of a 36-screen journey and settle within ~0.6 s, so each notch showed a small
+ * step and a halt. A feel sets how far one notch carries the story (`step`, × the notch) and how long
+ * the motion keeps gliding before it settles (the springs, s). Chosen with `?feel=1|2|3`; the
+ * default is FEEL_DEFAULT.
+ */
+export interface Feel {
+  readonly step: number;
+  /** spring for a stream (trackpad, spun wheel), for a single notch, and the longest */
+  readonly min: number;
+  readonly single: number;
+  readonly max: number;
+}
+export const FEELS: Readonly<Record<1 | 2 | 3, Feel>> = {
+  /** quick: short steps that settle fast (the morning of 2026-12-18) */
+  1: { step: 1, min: RHYTHM.min, single: RHYTHM.single, max: RHYTHM.max },
+  /** flowing: half again as far per notch, a glide of about 1.5 s */
+  2: { step: 1.5, min: 0.3, single: 0.45, max: 0.7 },
+  /** cinematic: twice as far per notch, a glide of about 2 s */
+  3: { step: 2, min: 0.4, single: 0.6, max: 0.9 },
+};
+export const FEEL_DEFAULT = 2;
+
+/** The feel named in the address (`?feel=1|2|3`), or the default. */
+export function feelFromSearch(search: string): Feel {
+  const n = Number(new URLSearchParams(search).get('feel'));
+  return n === 1 || n === 2 || n === 3 ? FEELS[n] : FEELS[FEEL_DEFAULT];
+}
+
+/** The spring time (s) for the wheel's current rhythm. */
+export function rhythmSmoothTime(r: Rhythm, feel: Feel = FEELS[1]): number {
+  if (r.gap === null) return feel.single;
+  return Math.min(feel.max, Math.max(feel.min, RHYTHM.k * r.gap));
+}
+
+/**
+ * Does a wheel step of `step` px turn back against the glide still owed (`lead` = target − page)?
+ * Only a real step the other way does: a step of 0, or a page at rest, is not a reversal.
+ */
+export const isReversal = (step: number, lead: number): boolean => step * lead < 0;
+
 export interface Glide {
   pos: number;
   vel: number;
@@ -126,8 +210,13 @@ export const createGlide = (pos: number): Glide => ({ pos, vel: 0 });
  * independent; the closed-form step of Unity's SmoothDamp). It never overshoots: a step that
  * would pass the target lands on it and stops, so a card stop is never passed and come back to.
  */
-export function glide(g: Glide, target: number, dt: number): void {
-  const omega = 2 / PACING.smoothTime;
+export function glide(
+  g: Glide,
+  target: number,
+  dt: number,
+  smoothTime: number = PACING.smoothTime,
+): void {
+  const omega = 2 / smoothTime;
   const x = omega * Math.min(dt, 0.25);
   const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
   const change = g.pos - target;
@@ -168,7 +257,13 @@ export function glide(g: Glide, target: number, dt: number): void {
  *
  * Keyboard, scrollbar, touch and jumps are native and unaffected. Distances are px.
  */
-export const DETENT = { tolerance: 3, continuousMs: 450 } as const;
+/**
+ * Card stop. `arrive` (px): the page counts as on the card once this close (the last pixels of the
+ * glide took ~0.4 s more). `continuousMs`: how long after arriving the same fling is still held.
+ * 2026-12-18 (Raju: "stuck, then settling, then allowing to move"): was 3 px and 450 ms, so a
+ * flick held the page up to 1.3 s while the visitor kept scrolling.
+ */
+export const DETENT = { tolerance: 3, arrive: 40, continuousMs: 120 } as const;
 
 export interface Detent {
   /** The rest point the wheel's target was stopped on, if any. */
@@ -210,7 +305,7 @@ export function detentRests(px: readonly number[]): number[] {
 /** Each frame: notes when the page itself reaches the stop (the hold is timed from then). */
 export function noteArrival(d: Detent, y: number, now: number): void {
   if (d.at === null) return;
-  if (Math.abs(d.at - y) <= DETENT.tolerance) d.arrived ??= now;
+  if (Math.abs(d.at - y) <= DETENT.arrive) d.arrived ??= now;
   else if (d.arrived !== null) d.at = null; // the page left by other means (keyboard, jump)
 }
 

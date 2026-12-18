@@ -26,9 +26,13 @@ export function restOpacity(
   return (half - d) / ramp;
 }
 
-/** Seconds a card takes to make its entrance, and to leave. */
-export const CARD_IN_S = 0.9;
-export const CARD_OUT_S = 0.35;
+/**
+ * Seconds a card takes to make its entrance, and to leave. 2026-12-18 (Raju: "it is disturbing me
+ * while the cards are placing everything"): 0.9 s kept the card assembling long after the page had
+ * stopped; now it is a quick fade-and-rise that is done before the next notch.
+ */
+export const CARD_IN_S = 0.35;
+export const CARD_OUT_S = 0.2;
 
 /**
  * The card's visibility on screen, following the scroll's answer (`wanted`, 0 or 1) over a short

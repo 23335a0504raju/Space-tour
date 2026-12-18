@@ -8,7 +8,9 @@ describe('easeVisibility', () => {
     return v;
   };
   it('takes its time to enter, and leaves faster', () => {
-    expect(run(0, 1, CARD_IN_S / 2)).toBeCloseTo(0.5, 2);
+    expect(run(0, 1, CARD_IN_S / 2)).toBeCloseTo(0.5, 1);
+    // quick: done well before the next wheel notch settles (Raju, 2026-12-18)
+    expect(CARD_IN_S).toBeLessThanOrEqual(0.4);
     expect(run(0, 1, CARD_IN_S)).toBeCloseTo(1, 6);
     expect(run(1, 0, CARD_OUT_S)).toBeCloseTo(0, 6);
     expect(CARD_OUT_S).toBeLessThan(CARD_IN_S);

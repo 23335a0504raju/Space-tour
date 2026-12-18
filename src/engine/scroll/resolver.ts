@@ -198,8 +198,10 @@ export function dwell(
   s: number,
   restPoints: readonly number[],
   // narrower and less frozen than v1 (0.2 / 0.15), which held the picture still while the visitor
-  // kept scrolling (UI_SCROLL_AUDIT.md S5)
-  { width, flatness }: DwellOptions = { width: 0.16, flatness: 0.25 },
+  // kept scrolling (UI_SCROLL_AUDIT.md S5). 2026-12-18 (Raju: "stuck, then settling, then allowing
+  // to move", phone too): 0.25 still slowed a fifth of the journey to under half speed; the
+  // picture now eases to half speed at a card and never nearly stops.
+  { width, flatness }: DwellOptions = { width: 0.16, flatness: 0.5 },
 ): number {
   const x = clamp01(s);
   const c = dwellCurve(restPoints.length ? restPoints : NO_RESTS, width, flatness);

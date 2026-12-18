@@ -8,11 +8,16 @@ import {
   createBurst,
   createDetent,
   createRecent,
+  createRhythm,
+  feelFromSearch,
   detent,
   createGlide,
   glide,
+  isReversal,
   noteArrival,
+  noteRhythm,
   noteWheel,
+  rhythmSmoothTime,
   wheelStep,
 } from './pacing.ts';
 
@@ -23,7 +28,8 @@ import {
  * `rests()` gives the cards' rest points in page px (ascending): a fling's momentum stops on each
  * (pacing.ts), and the next gesture moves on at once. A turning wheel is never stopped: one notch
  * moves the page one notch, everywhere (2026-12-18). Every wheel event is answered in the frame it
- * arrives: nothing is queued or released later (2026-12-11 scroll sync fix).
+ * arrives: nothing is queued or released later (2026-12-11 scroll sync fix). The glide's length
+ * follows the wheel's rhythm (pacing.ts RHYTHM), so the page cruises at the hand's pace.
  */
 export function usePacedWheel(enabled: boolean, rests: () => readonly number[]): void {
   useEffect(() => {
@@ -35,6 +41,8 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
     const burst = createBurst();
     const stop = createDetent();
     const recent = createRecent();
+    const rhythm = createRhythm();
+    const feel = feelFromSearch(window.location.search);
     const max = () => document.documentElement.scrollHeight - window.innerHeight;
     // someone else moved the page (keyboard, scrollbar, jump): carry on from where it really is
     const resync = () => {
@@ -54,11 +62,18 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
       // a fling that has already carried about one chapter: ignore the rest of its momentum
       if (!admitWheel(burst, performance.now(), vh)) return;
       resync();
-      const step = wheelStep(e.deltaY, e.deltaMode, vh);
-      const fling = noteWheel(recent, performance.now(), step, vh);
+      const raw = wheelStep(e.deltaY, e.deltaMode, vh);
+      // how far one notch carries the story (the chosen feel)
+      // touchpads send events that move nothing (deltaY 0) between a swipe and its momentum:
+      // nothing to do (they used to count as a reversal and stop the page dead, 40 times in 30 s
+      // of Raju's touchpad, 2026-12-18)
+      if (raw === 0) return;
+      const step = raw * feel.step;
+      noteRhythm(rhythm, performance.now());
+      const fling = noteWheel(recent, performance.now(), raw, vh);
       // a reversal turns the page at once: the glide still owed the old way is dropped (it used to
       // carry the page on, then bring it back a moment later)
-      if (Math.sign(step) !== Math.sign(target - g.pos)) {
+      if (isReversal(step, target - g.pos)) {
         target = g.pos;
         g.vel = 0;
       }
@@ -69,15 +84,17 @@ export function usePacedWheel(enabled: boolean, rests: () => readonly number[]):
       // turning wheel passes cards like any other place
       if (fling || stop.at !== null)
         target = detent(stop, r, from, target, performance.now(), burst.stream);
-      // a stop is reached whole; any other target stays near the page
-      if (!r.includes(target)) target = clampLead(g.pos, target, vh);
+      // the target stays near the page, a card stop too (2026-12-18: a card's stop used to be set
+      // whole, up to a screen or more ahead, so a touchpad swipe raced at up to 240 px a frame and
+      // slammed to a halt on the card; now it arrives at the usual top speed and settles)
+      target = clampLead(g.pos, target, vh);
     };
     const tick = () => {
       if (resync()) return;
       noteArrival(stop, g.pos, performance.now());
       if (target === g.pos && g.vel === 0) return;
       const from = g.pos;
-      glide(g, target, gsap.ticker.deltaRatio() / 60);
+      glide(g, target, gsap.ticker.deltaRatio() / 60, rhythmSmoothTime(rhythm, feel));
       chargeBurst(burst, g.pos - from, target - from, window.innerHeight);
       writePage(g.pos);
     };

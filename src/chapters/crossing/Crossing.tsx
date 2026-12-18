@@ -216,6 +216,8 @@ function CrossingScene({ id, frame }: ChapterSceneProps) {
 export const sc10Crossing: ChapterImpl = {
   Scene: CrossingScene,
   shot: crossingShot,
+  // the horizon and the fall play on a held camera
+  paceFastest: 1.2,
   style: styleAt,
   backdrop: backdropAt,
   emptyBackground: emptySkyAt,

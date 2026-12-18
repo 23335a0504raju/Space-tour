@@ -81,10 +81,52 @@ describe('even pace', () => {
   it('speeds calm stretches up by no more than its limit', () => {
     const p = whip('calm');
     const h = 1e-3;
-    // before the whip the story advances at most maxSqueeze × scroll
+    // before the whip the story advances at most PACE.fastest × scroll
     for (const x of [0.05, 0.2, 0.4]) {
       const rate = (paced(p, x + h) - paced(p, x - h)) / (2 * h);
-      expect(rate).toBeLessThanOrEqual(PACE.maxSqueeze + 1e-6);
+      expect(rate).toBeLessThanOrEqual(PACE.fastest + 1e-3);
+    }
+  });
+
+  /** A camera that walks slowly, surges through the middle, then walks slowly again. */
+  const surge = (id: string, fastest?: number): PaceInput => ({
+    id,
+    screens: 2,
+    restPoints: [],
+    fastest,
+    shot: (t: number, out: ShotState) => {
+      const x = t + 4 * Math.max(0, Math.min(t, 0.6) - 0.4); // 5× speed between 0.4 and 0.6
+      out.position.set(x, 0, 0);
+      out.target.set(x, 0, -1);
+    },
+  });
+
+  it('evens out a surge: the camera moves at a steadier speed per scroll (Raju: "like a bike")', () => {
+    const spread = (warp: boolean, p: PaceInput) => {
+      const s = createShotState();
+      const v: number[] = [];
+      let prev: number | null = null;
+      for (let i = 0; i <= 200; i += 1) {
+        p.shot(warp ? storyTime(p, i / 200) : i / 200, s);
+        if (prev !== null) v.push(s.position.x - prev);
+        prev = s.position.x;
+      }
+      // typical speeds (the synthetic surge switches on in one step, which no real path does)
+      const sorted = [...v].sort((x, y) => x - y);
+      const q = (f: number) => sorted[Math.floor(f * (sorted.length - 1))] ?? 1;
+      return q(0.9) / q(0.1);
+    };
+    const p = surge('surge');
+    expect(spread(false, p)).toBeGreaterThan(4.5);
+    expect(spread(true, p)).toBeLessThan(1.6);
+  });
+
+  it('a chapter can forbid speeding up (its story plays on a held camera)', () => {
+    const p = surge('held', 1.2);
+    const h = 1e-3;
+    for (const x of [0.1, 0.2, 0.8, 0.9]) {
+      const rate = (paced(p, x + h) - paced(p, x - h)) / (2 * h);
+      expect(rate).toBeLessThanOrEqual(1.2 + 1e-3);
     }
   });
 

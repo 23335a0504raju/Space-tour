@@ -113,7 +113,9 @@ describe('dwell', () => {
     const h = 0.01;
     const slopeAtRest = (dwell(0.5 + h, rests) - dwell(0.5 - h, rests)) / (2 * h);
     const slopeBetween = (dwell(0.375 + h, rests) - dwell(0.375 - h, rests)) / (2 * h);
-    expect(slopeAtRest).toBeLessThan(0.3);
+    // eases to about half speed at a card, never nearly stopped (Raju, 2026-12-18: "stuck")
+    expect(slopeAtRest).toBeLessThan(0.6);
+    expect(slopeAtRest).toBeGreaterThan(0.4);
     expect(slopeBetween).toBeGreaterThan(1);
   });
 
@@ -134,7 +136,7 @@ describe('dwell', () => {
     const far = [0.1, 0.9];
     const speed = (x: number, h = 1e-5) => (dwell(x + h, far) - dwell(x - h, far)) / (2 * h);
     // the plain straight-line cruise between the two bands
-    const even = (0.9 - 0.02 - (0.1 + 0.02)) / (0.9 - 0.08 - (0.1 + 0.08));
+    const even = (0.9 - 0.04 - (0.1 + 0.04)) / (0.9 - 0.08 - (0.1 + 0.08));
     for (let x = 0.4; x <= 0.6; x += 0.01) expect(speed(x)).toBeCloseTo(even, 6);
   });
 

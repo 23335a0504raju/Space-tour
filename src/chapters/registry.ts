@@ -86,7 +86,7 @@ export const chapters: readonly ChapterMeta[] = [
     // short holds, as in SC07 (0.28 screens): with the default 0.42-screen holds the flight from
     // one station to the next ran at up to 3× (Raju, 2026-12-12: "moving through planets the scroll
     // is very fast")
-    dwell: { width: 0.28 / 3.4, flatness: 0.3 },
+    dwell: { width: 0.28 / 3.4, flatness: 0.5 },
     navLabel: 'Projects',
     briefAnchor: 'projects',
   },
