@@ -251,6 +251,53 @@ Raju: "one scroll moves several times", "it gets stuck between layers". Measured
   behind it (not the warp; unexplained).
 - Left for Raju: SC05's two authored hard cuts (t 0.6, 0.8) still jump in one notch; removing them
   means redesigning the launch shots.
+- Same day, second round (Raju, phone too: "it needs to settle and then allows me to scroll", "it
+  needs 3 scrolls while the sun comes up", "disturbing me while the cards are placing"). Four
+  things made every move wait, none of them new:
+  - the fling limit dropped all wheel input after ~1.3 screens of one swipe until a 150 ms pause
+    (`burstBudget` now unlimited; a fling still stops on the next card);
+  - a card stop held the page until the glide had settled to 3 px, then 450 ms more (now: arrived
+    within 40 px, held 120 ms);
+  - dwell slowed the picture to a quarter near every card: 6.8 of 35.9 screens ran at under half
+    speed (flatness 0.25/0.3 → 0.5 everywhere: half speed at a card, 4.3 screens under half);
+  - cards took 0.9 s to assemble after the page stopped (`CARD_IN_S` 0.35, out 0.2), and the
+    wheel spring 0.24 → 0.16 s (a notch settles in 0.6 s; ±21 % speed swing at 6 notches/s).
+  Long touchpad swipes: 25 stalls (4.5 s) before today → 0, all input arrives.
+- Third round (Raju: "it moves like a bike: start, stop, start, stop", from the room on). A fixed
+  spring short enough to follow a quick wheel let the page nearly stop between the notches of a
+  relaxed one (0.4 s between notches: 19-200 % of the mean speed, 13 near-stops in 12 s). The
+  spring's time now follows the gap between notches (`pacing.ts` `RHYTHM`: 1.1 × gap, 0.16-0.55 s;
+  0.2 s for a single notch), so the page cruises at the hand's pace: 72-120 % at every pace from
+  2 to 5 notches a second, no near-stops; touchpad streams keep the short spring.
+- Fourth round (Raju, screenshot of the room: "stuck to move forward, then loading, then moving").
+  The page now scrolled evenly, but the camera did not: keyed paths ease into each key and the
+  dwell slows the story at cards, so the room's camera stopped dead for ~3 notches round its card
+  and the walk to the lift swung 15× in speed. `pace.ts` now evens out camera motion (move and turn,
+  each against the chapter's own average) per stretch between cards: the story runs at most 1.5×
+  faster where the camera crawls and up to 3× slower through surges and whips. SC10 and SC13 play
+  their story on a held camera and allow only 1.2× (`ChapterImpl.paceFastest`). Room: an even
+  camera before and after the card (one notch of slowing at the card itself); lift walk 15× → ~4×.
+  Raju tests on the dev server (localhost:5173); judge smoothness on `npm run preview`.
+- Fifth round (Raju: "stopping and moving, a fraction of a second, milliseconds"). Frame-level
+  stutter. Recorder added: `?scrolllog` saves 20 s of wheel events and frames to
+  `scroll-log.json` (`src/tools/scrollLog.ts`; analyser was a scratch script). Same wheel, same
+  machine: production 0 stalled frames, max frame 34 ms; dev server 3-7 stalled frames, 67-117 ms,
+  each at a chapter join (React dev build + StrictMode double mount, and the shader log checks).
+  The shader checks are now opt-in in dev (`?shadercheck`); the rest is dev mode itself.
+- Sixth round (Raju: "I get the scenes like photos, one appears, it stops, then the next; it
+  should flow like a video, like sebastien-lempens.com"). One notch moved a tenth of a screen of
+  a 36-screen journey and settled in ~0.6 s. Three wheel feels (`pacing.ts` `FEELS`, `?feel=1|2|3`):
+  1 quick (100 px a notch, ~1 s glide), 2 flowing (150 px, ~2.4 s; the default), 3 cinematic
+  (200 px, ~3.2 s). Waiting for Raju's pick; then drop the other two or keep the switch.
+- **The real cause (from Raju's own `?scrolllog` recording, touchpad, 30 s):** a Windows
+  precision touchpad sends wheel events with deltaY 0 (40 in 30 s, mostly where a swipe hands over
+  to its momentum). The wheel hook's reversal check (`Math.sign(step) !== Math.sign(lead)`) took
+  a 0 for a reversal and stopped the page dead each time. Also, a card stop was set whole, beyond
+  the lead, so a swipe raced at up to 240 px a frame and slammed onto the card. Fixed: 0 events are
+  ignored, `isReversal` needs a real opposite step, card targets stay within the lead. Replaying
+  his recording: 38 speed collapses → 0 (only his own 3 reversals), page travel 2069 → 10743 px.
+  Simulated mouse wheels never send 0, which is why every earlier probe looked smooth. Replay
+  script: scratch `replay.ts` (dispatches the logged events at their times).
 
 ## Remaining tasks, in order
 1. Review the line art (ink from depth) in SC10-SC12 with Raju (frames shown 2026-12-08; he asked only for the

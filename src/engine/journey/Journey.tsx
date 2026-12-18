@@ -778,8 +778,11 @@ function JourneyCanvas() {
           gl={{ antialias: false, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
             // each program's first use asked the driver for its logs, a blocking round trip of up
-            // to 60 ms mid-scroll; the checks only help while developing
-            gl.debug.checkShaderErrors = import.meta.env.DEV;
+            // to 60 ms mid-scroll. 2026-12-18: off in development too (Raju tests on the dev
+            // server, where every chapter join stuttered for 30-120 ms); add ?shadercheck to the
+            // address to get the driver's compile logs while writing a shader
+            gl.debug.checkShaderErrors =
+              import.meta.env.DEV && window.location.search.includes('shadercheck');
             const el = gl.domElement;
             el.addEventListener('webglcontextlost', (e) => {
               e.preventDefault();

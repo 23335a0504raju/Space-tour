@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { lastShown } from '../../tools/probe.ts';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { chapters } from '../../chapters/registry.ts';
@@ -82,6 +83,7 @@ export function Director({ master, frame, links }: Props) {
         restPoints: meta.restPoints,
         dwell: meta.dwell,
         shot: (t, out) => impl.shot(t, out, 'landscape'),
+        fastest: impl.paceFastest,
       });
     }
     return m;
@@ -150,6 +152,15 @@ export function Director({ master, frame, links }: Props) {
     impl.shot(frame.t, shot, frame.aspect);
     camera.position.copy(shot.position);
     camera.lookAt(shot.target);
+    lastShown.index = r.index;
+    lastShown.localT = r.localT;
+    lastShown.t = frame.t;
+    lastShown.x = shot.position.x;
+    lastShown.y = shot.position.y;
+    lastShown.z = shot.position.z;
+    lastShown.tx = shot.target.x;
+    lastShown.ty = shot.target.y;
+    lastShown.tz = shot.target.z;
     const persp = camera as THREE.PerspectiveCamera;
     const fov = fovForAspect(shot.fov, frame.aspect);
     if (persp.isPerspectiveCamera && Math.abs(persp.fov - fov) > 1e-3) {
